@@ -1,0 +1,6 @@
+DISPLAY_NAME=Cortesias Point
+DESCRIPTION=Point do Ingresso - gestao de cortesias (PWA)
+MAIN=server.mjs
+MEMORY=512
+VERSION=LATEST
+SUBDOMAIN=cortesiaspoint

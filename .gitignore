@@ -6,3 +6,4 @@ dist-demo/
 supabase/.temp/
 supabase/.branches/
 .DS_Store
+*.tsbuildinfo
