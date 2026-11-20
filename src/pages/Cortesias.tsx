@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, FileSpreadsheet, Filter, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { api } from "@api";
+import type { Cortesia, Filtros, Ordem } from "../lib/types";
+import { mascaraCpf, mensagemErro } from "../lib/format";
+import { useMe } from "../lib/session";
+import { useDebounced, useEventos } from "../lib/useEventos";
+import { exportarExcel } from "../lib/excel";
+import { Btn, Confirm, Empty, ErrorBox, Field, IconBtn, SkeletonRows, useDelayed, useToast } from "../components/ui";
+import { CortesiaForm } from "./CortesiaForm";
+import { PrintView } from "./PrintView";
+
+const VAZIO: Filtros = { evento_id: "", setor_id: "", nome: "", cpf: "", autorizado_por: "", solicitado_por: "", conferido: "" };
+const ORDENS: { v: Ordem; l: string }[] = [
+  { v: "nome", l: "Nome" }, { v: "evento", l: "Evento" }, { v: "setor", l: "Setor" },
+  { v: "autorizado_por", l: "Autorizado por" }, { v: "conferido", l: "Status" }, { v: "data_cadastro", l: "Data do cadastro" },
+];
+
+export function Cortesias() {
+  const { me } = useMe();
+  const toast = useToast();
+  const admin = me.papel === "admin";
+  const { eventos } = useEventos();
+
+  const [f, setF] = useState<Filtros>(() => {
+    try { return { ...VAZIO, ...JSON.parse(sessionStorage.getItem("cortesias.filtros") ?? "{}") }; } catch { return VAZIO; }
+  });
+  const fd = useDebounced(f, 300);
+  const [ordem, setOrdem] = useState<Ordem>("nome");
+  const [asc, setAsc] = useState(true);
+  const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPagina] = useState(25);
+
+  const [rows, setRows] = useState<Cortesia[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState("");
+  const mostrarSkeleton = useDelayed(loading && rows.length === 0, 150);
+
+  const [form, setForm] = useState<{ aberto: boolean; editando: Cortesia | null }>({ aberto: false, editando: null });
+  const [excluindo, setExcluindo] = useState<Cortesia | null>(null);
+  const [imprimir, setImprimir] = useState<Cortesia[] | null>(null);
+  const [ocupado, setOcupado] = useState<"" | "excel" | "print">("");
+  const [conferindo, setConferindo] = useState<Set<string>>(new Set());
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+
+  const carregar = useCallback(async () => {
+    setLoading(true); setErro("");
+    try {
+      const r = await api.cortesias(fd, ordem, asc, pagina, porPagina);
+      setRows(r.rows); setTotal(r.total);
+    } catch (e) { setErro(mensagemErro(e)); } finally { setLoading(false); }
+  }, [fd, ordem, asc, pagina, porPagina]);
+  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { setPagina(1); try { sessionStorage.setItem("cortesias.filtros", JSON.stringify(fd)); } catch { /* */ } }, [fd]);
+
+  // impressão: monta a lista e chama o diálogo do navegador
+  useEffect(() => {
+    if (!imprimir) return;
+    const fim = () => setImprimir(null);
+    window.addEventListener("afterprint", fim, { once: true });
+    const t = setTimeout(() => window.print(), 50);
+    return () => { clearTimeout(t); window.removeEventListener("afterprint", fim); };
+  }, [imprimir]);
+
+  const setoresFiltro = useMemo(() => (f.evento_id ? eventos.find((e) => e.id === f.evento_id)?.setores ?? [] : eventos.flatMap((e) => e.setores)), [eventos, f.evento_id]);
+  const ativos = Object.entries(f).filter(([, v]) => v).length;
+  const set = (k: keyof Filtros, v: string) => setF((o) => ({ ...o, [k]: v, ...(k === "evento_id" ? { setor_id: "" } : {}) }));
+  const ordenar = (o: Ordem) => { if (o === ordem) setAsc(!asc); else { setOrdem(o); setAsc(true); } };
+  const podeCadastrar = admin || me.pode_cadastrar;
+  const podeEditar = admin || me.pode_editar;
+  const podeExcluir = admin || me.pode_excluir;
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+
+  async function alternarConferido(c: Cortesia) {
+    setConferindo((s) => new Set(s).add(c.id));
+    setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, conferido: !c.conferido } : r))); // otimista
+    try { await api.conferir(c.id, !c.conferido); }
+    catch (e) {
+      setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, conferido: c.conferido } : r)));
+      toast(mensagemErro(e), "error");
+    } finally { setConferindo((s) => { const n = new Set(s); n.delete(c.id); return n; }); }
+  }
+
+  async function lista(acao: "excel" | "print") {
+    setOcupado(acao);
+    try {
+      const todas = await api.todasCortesias(fd, "nome", true);
+      if (!todas.length) { toast("Nenhuma cortesia nos filtros atuais.", "error"); return; }
+      if (acao === "excel") { await exportarExcel(todas); toast(`Planilha gerada com ${todas.length} cortesias.`); }
+      else setImprimir(todas);
+    } catch (e) { toast(mensagemErro(e), "error"); } finally { setOcupado(""); }
+  }
+
+  const SortTh = ({ o, children }: { o: Ordem; children: string }) => (
+    <th aria-sort={ordem === o ? (asc ? "ascending" : "descending") : "none"}>
+      <button onClick={() => ordenar(o)}>{children}
+        {ordem === o ? (asc ? <ArrowUp size={14} /> : <ArrowDown size={14} />) : <ArrowUpDown size={13} opacity={.5} />}
+      </button>
+    </th>
+  );
+
+  return (
+    <>
+      <div className="page-head">
+        <div><h1>Cortesias</h1><p>Gerencie os convites emitidos.</p></div>
+        <div className="page-actions">
+          <Btn className="btn" loading={ocupado === "print"} onClick={() => lista("print")}><Printer size={18} /> Imprimir</Btn>
+          <Btn className="btn" loading={ocupado === "excel"} onClick={() => lista("excel")}><FileSpreadsheet size={18} /> Exportar Excel</Btn>
+          {podeCadastrar && <button className="btn btn-primary" onClick={() => setForm({ aberto: true, editando: null })}><Plus size={18} /> Nova cortesia</button>}
+        </div>
+      </div>
+
+      <section className="card card-pad" aria-labelledby="filtros-t">
+        <div className="card-head">
+          <h2 id="filtros-t"><Filter size={18} /> Filtros {ativos > 0 && <span className="filters-active">({ativos} ativo{ativos > 1 ? "s" : ""})</span>}</h2>
+          <div style={{ display: "flex", gap: 8 }}>
+            {ativos > 0 && <button className="btn btn-ghost" onClick={() => setF(VAZIO)}>Limpar filtros</button>}
+            <button className="btn filters-toggle" aria-expanded={filtrosAbertos} aria-controls="filtros-body" onClick={() => setFiltrosAbertos(!filtrosAbertos)}>
+              {filtrosAbertos ? "Ocultar" : "Mostrar"}
+            </button>
+          </div>
+        </div>
+        <div id="filtros-body" className={`grid grid-4 filters-body ${filtrosAbertos ? "" : "closed"}`}>
+          {(admin || eventos.length > 1) && (
+            <Field label="Evento" htmlFor="fl-ev">
+              <select id="fl-ev" className="select" value={f.evento_id} onChange={(e) => set("evento_id", e.target.value)}>
+                <option value="">Todos</option>
+                {eventos.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+              </select>
+            </Field>
+          )}
+          {(admin || !me.setor_id) && (
+            <Field label="Setor" htmlFor="fl-se">
+              <select id="fl-se" className="select" value={f.setor_id} onChange={(e) => set("setor_id", e.target.value)}>
+                <option value="">Todos</option>
+                {setoresFiltro.map((s) => <option key={s.id} value={s.id}>{s.nome}{!f.evento_id && eventos.length > 1 ? ` — ${eventos.find((e) => e.id === s.evento_id)?.nome}` : ""}</option>)}
+              </select>
+            </Field>
+          )}
+          <Field label="Nome" htmlFor="fl-no">
+            <div className="input-icon"><Search size={16} />
+              <input id="fl-no" className="input" type="search" placeholder="Buscar…" value={f.nome} onChange={(e) => set("nome", e.target.value)} /></div>
+          </Field>
+          <Field label="CPF" htmlFor="fl-cpf">
+            <input id="fl-cpf" className="input mono" inputMode="numeric" placeholder="000.000.000-00" value={f.cpf} onChange={(e) => set("cpf", mascaraCpf(e.target.value))} />
+          </Field>
+          <Field label="Autorizado por" htmlFor="fl-au">
+            <input id="fl-au" className="input" type="search" value={f.autorizado_por} onChange={(e) => set("autorizado_por", e.target.value)} />
+          </Field>
+          <Field label="Solicitado por" htmlFor="fl-so">
+            <input id="fl-so" className="input" type="search" value={f.solicitado_por} onChange={(e) => set("solicitado_por", e.target.value)} />
+          </Field>
+          <Field label="Status" htmlFor="fl-st">
+            <select id="fl-st" className="select" value={f.conferido} onChange={(e) => set("conferido", e.target.value)}>
+              <option value="">Todos</option><option value="sim">Conferido</option><option value="nao">Não conferido</option>
+            </select>
+          </Field>
+        </div>
+      </section>
+
+      <section className="card card-pad" aria-labelledby="lista-t">
+        <div className="list-toolbar">
+          <h2 id="lista-t">{loading && !rows.length ? "Carregando…" : `${total} cortesia${total === 1 ? "" : "s"}`}</h2>
+          <div className="ctrls">
+            <label htmlFor="ord">Ordenar</label>
+            <select id="ord" className="select" value={ordem} onChange={(e) => { setOrdem(e.target.value as Ordem); setAsc(true); }}>
+              {ORDENS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+            </select>
+            <IconBtn label={asc ? "Ordem crescente" : "Ordem decrescente"} onClick={() => setAsc(!asc)}>{asc ? <ArrowUp size={18} /> : <ArrowDown size={18} />}</IconBtn>
+            <label htmlFor="pp">Por página</label>
+            <select id="pp" className="select" value={porPagina} onChange={(e) => { setPorPagina(Number(e.target.value)); setPagina(1); }}>
+              {[25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {erro ? <ErrorBox msg={erro} onRetry={carregar} /> : (
+          <div className="table-wrap">
+            <table className="data stack">
+              <thead>
+                <tr>
+                  <SortTh o="nome">Nome</SortTh><th>CPF</th><SortTh o="evento">Evento</SortTh><SortTh o="setor">Setor</SortTh>
+                  <SortTh o="autorizado_por">Autorizado por</SortTh><th>Solicitado por</th><SortTh o="conferido">Status</SortTh>
+                  <th className="num">Ações</th>
+                </tr>
+              </thead>
+              {mostrarSkeleton ? <SkeletonRows cols={8} /> : (
+                <tbody style={{ opacity: loading ? .6 : 1, transition: "opacity .15s" }}>
+                  {rows.map((c) => (
+                    <tr key={c.id}>
+                      <td className="primary strong">{c.nome}</td>
+                      <td data-label="CPF" className="mono">{mascaraCpf(c.cpf)}</td>
+                      <td data-label="Evento">{c.evento}</td>
+                      <td data-label="Setor">{c.setor}</td>
+                      <td data-label="Autorizado por">{c.autorizado_por ?? "—"}</td>
+                      <td data-label="Solicitado por">{c.solicitado_por ?? "—"}</td>
+                      <td data-label="Status">
+                        <button className="conf-toggle" aria-pressed={c.conferido} disabled={conferindo.has(c.id)}
+                          aria-label={c.conferido ? `Desmarcar conferência de ${c.nome}` : `Marcar ${c.nome} como conferido`}
+                          onClick={() => alternarConferido(c)}>
+                          <span className="conf-dot">{c.conferido && <Check size={13} strokeWidth={3} />}</span>
+                          <span className={`badge ${c.conferido ? "badge-ok" : "badge-pend"}`}>{c.conferido ? "Conferido" : "Não conferido"}</span>
+                        </button>
+                      </td>
+                      <td className="acts">
+                        <div className="row-actions">
+                          <IconBtn label={`Imprimir ${c.nome}`} onClick={() => setImprimir([c])}><Printer size={18} /></IconBtn>
+                          {podeEditar && <IconBtn label={`Editar ${c.nome}`} onClick={() => setForm({ aberto: true, editando: c })}><Pencil size={18} /></IconBtn>}
+                          {podeExcluir && <IconBtn danger label={`Excluir ${c.nome}`} onClick={() => setExcluindo(c)}><Trash2 size={18} /></IconBtn>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              )}
+            </table>
+            {!loading && rows.length === 0 && (ativos > 0
+              ? <Empty title="Nenhuma cortesia com esses filtros" text="Ajuste a busca ou limpe os filtros para ver todas." action={<button className="btn" onClick={() => setF(VAZIO)}>Limpar filtros</button>} />
+              : <Empty title="Nenhuma cortesia cadastrada" text="Cadastre o primeiro convidado para começar a lista de conferência."
+                  action={podeCadastrar ? <button className="btn btn-primary" onClick={() => setForm({ aberto: true, editando: null })}><Plus size={18} /> Nova cortesia</button> : undefined} />)}
+          </div>
+        )}
+
+        {total > porPagina && (
+          <div className="pager">
+            <span>Página {pagina} de {paginas} · {(pagina - 1) * porPagina + 1}–{Math.min(pagina * porPagina, total)} de {total}</span>
+            <div className="btns">
+              <button className="btn" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Anterior</button>
+              <button className="btn" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Próxima</button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {form.aberto && <CortesiaForm eventos={eventos} editando={form.editando} onClose={() => setForm({ aberto: false, editando: null })} onSaved={carregar} />}
+      {excluindo && <Confirm title={`Excluir a cortesia de ${excluindo.nome}?`} text="A exclusão fica registrada na auditoria e não pode ser desfeita."
+        action="Excluir cortesia" onClose={() => setExcluindo(null)}
+        onConfirm={async () => {
+          try { await api.excluir(excluindo.id); toast("Cortesia excluída."); carregar(); }
+          catch (e) { toast(mensagemErro(e), "error"); }
+        }} />}
+      {imprimir && <PrintView rows={imprimir} titulo={imprimir.length === 1 ? "Cortesia" : "Lista de cortesias"} />}
+    </>
+  );
+}

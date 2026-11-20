@@ -1,11 +1,30 @@
 # Point do Ingresso · Cortesias
 
-Sistema de gestão de cortesias por evento e setor: cadastro, conferência, impressão, exportação para Excel e auditoria. Migrado do Lovable para GitHub + Supabase + Shard Cloud. Padrão EFCsys.
+Gestão de cortesias por evento e setor: cadastro, conferência, impressão, exportação para Excel e auditoria. PWA instalável. Padrão EFCsys.
 
 ## Estrutura
-- `supabase/migrations/` — esquema do banco (tabelas, RLS, triggers, views, pg_cron, storage)
-- `supabase/functions/admin-usuarios/` — Edge Function de gestão de usuários (só admin)
-- `supabase/seed_admin.sql` — promove o usuário administrador inicial
-- `supabase/README.md` — regras, uso pelo frontend e passos de implantação
+- `src/` — app React + Vite (TypeScript)
+- `public/` — logo e ícones do PWA
+- `dist/` — build pronto (o que a Shard Cloud serve)
+- `server.mjs` — servidor estático com fallback de SPA (sem dependências)
+- `.shardcloud` — configuração da Shard Cloud (512 MB)
+- `supabase/` — banco, Edge Function `admin-usuarios` e seed do admin (ver `supabase/README.md`)
 
-Frontend (React + Vite, PWA) — em breve.
+## Rodar local
+```bash
+cp .env.example .env   # URL e chave publishable do Supabase
+npm install
+npm run dev
+```
+
+## Publicar
+```bash
+npm run build          # gera dist/ com as variáveis do .env
+git add dist && git commit -m "build" && git push
+```
+Na Shard Cloud: subir o repositório (ou zip sem node_modules). Ela roda `server.mjs`, que entrega `dist/`. Health check em `/health`.
+
+## Preview
+`npm run build:demo` gera `dist-demo/` com dados fictícios em memória (nada vai ao Supabase).
+
+Desenvolvido por EFCsys • Todos os direitos reservados.
