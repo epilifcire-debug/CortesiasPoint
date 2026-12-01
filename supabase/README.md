@@ -30,7 +30,7 @@ Views (respeitam RLS): `cortesias_lista` (lista e Excel, com `cpf_impressao`), `
 - **Cadastrar:** `supabase.rpc('cadastrar_cortesia', { p_nome, p_cpf, p_telefone, p_evento_id, p_setor_id, p_autorizado_por, p_solicitado_por })`. A mensagem de erro já vem pronta em `error.message`.
 - **Conferir:** `update cortesias set conferido = true/false where id = ...`.
 - **Listar/filtrar/Excel:** `from('cortesias_lista')` com `.eq/.ilike` e `.range()` para paginar.
-- **Usuários (admin):** `supabase.functions.invoke('admin-usuarios', { body: { acao: 'criar' | 'editar' | 'senha' | 'excluir', ... } })`.
+- **Usuários (admin):** RPCs `admin_criar_usuario`, `admin_editar_usuario`, `admin_trocar_senha`, `admin_excluir_usuario`.
 - **Trocar a própria senha:** `supabase.auth.updateUser({ password })`.
 - **Foto:** bucket privado `avatars`, caminho `<user_id>/foto.jpg`, exibir com `createSignedUrl`.
 - **Sessão em iframe:** usar o client padrão do supabase-js (token em localStorage, não cookie) para não esbarrar em bloqueio de cookie de terceiros.
@@ -39,5 +39,5 @@ Views (respeitam RLS): `cortesias_lista` (lista e Excel, com `cpf_impressao`), `
 1. Criar o projeto no Supabase e rodar `migrations/20261118000000_cortesias_schema.sql` (SQL Editor ou `supabase db push`). Se `pg_cron` reclamar, ativar em Database → Extensions e rodar de novo a seção 8.
 2. Authentication → Providers → Email: **desativar "Allow new users to sign up"** (só admin cria usuário).
 3. Criar o admin pelo painel e rodar `seed_admin.sql`.
-4. Publicar a função `admin-usuarios` com **Verify JWT desligado** (a própria função valida o token). `ALLOWED_ORIGINS` é opcional: vazio aceita qualquer origem; se preencher, use a URL exata do app (ex.: `https://cortesiaspoint.shardweb.app`). Pela CLI: `supabase functions deploy admin-usuarios --no-verify-jwt`.
+4. Rodar `migrations/20261201000000_usuarios_via_sql.sql` no SQL Editor: cria, edita, troca senha e exclui usuários pelo banco (só admin). Não usa Edge Function.
 5. Importar os dados do Lovable (via SQL Editor, sem `auth.uid()`, os triggers preservam `criado_por`/conferência originais).

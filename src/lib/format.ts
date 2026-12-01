@@ -59,6 +59,7 @@ export function mensagemErro(e: unknown): string {
   if (err.code === "23505") return "Já existe um registro igual a este.";
   if (err.code === "23503") return "Não é possível remover: existem cortesias ligadas a este item.";
   if (err.code === "42501" && !/[áéíóúãõç]/i.test(msg)) return "Você não tem permissão para esta ação.";
+  if (/Could not find the function/i.test(msg)) return "Função do banco não encontrada. Rode o SQL de usuários no Supabase.";
   if (msg && msg.length < 160) return msg;
   return "Algo deu errado. Tente de novo em instantes.";
 }

@@ -66,27 +66,6 @@ function erroCpf(e: unknown): never {
   throw e;
 }
 
-async function chamarAdmin(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke("admin-usuarios", { body });
-  if (!error) {
-    if (data?.erro) throw new Error(data.erro);
-    return data;
-  }
-  // Resposta da função (ou do gateway) com corpo: mostra a mensagem real
-  const ctx = (error as { context?: Response }).context;
-  if (ctx && typeof ctx.status === "number") {
-    let j: Record<string, unknown> | null = null;
-    try { j = await ctx.clone().json(); } catch { /* corpo não é JSON */ }
-    if (j?.erro) throw new Error(String(j.erro));
-    if (ctx.status === 404) throw new Error("A função admin-usuarios não foi encontrada no Supabase. Publique-a em Edge Functions com esse nome.");
-    if (ctx.status === 401) throw new Error("O Supabase recusou o token. Na função admin-usuarios, desligue \"Verify JWT\" e publique de novo.");
-    const det = (j?.msg ?? j?.message ?? j?.error) as string | undefined;
-    throw new Error(`Falha na função de usuários (HTTP ${ctx.status})${det ? `: ${det}` : "."}`);
-  }
-  // Sem resposta: CORS ou rede
-  throw new Error("Não foi possível falar com a função de usuários (bloqueio de CORS ou rede). Confira o secret ALLOWED_ORIGINS ou apague-o.");
-}
-
 export const api: Api = {
   modoDemo: false,
 
@@ -217,16 +196,18 @@ export const api: Api = {
   },
 
   async salvarUsuario(id, u) {
-    const base = {
-      nome: u.nome, papel: u.papel, ativo: u.ativo,
-      evento_id: u.papel === "admin" ? null : u.evento_id, setor_id: u.papel === "admin" ? null : u.setor_id,
-      pode_cadastrar: u.pode_cadastrar, pode_editar: u.pode_editar, pode_excluir: u.pode_excluir,
+    const comum = {
+      p_nome: u.nome, p_papel: u.papel, p_ativo: u.ativo,
+      p_evento_id: u.papel === "admin" ? null : u.evento_id, p_setor_id: u.papel === "admin" ? null : u.setor_id,
+      p_pode_cadastrar: u.pode_cadastrar, p_pode_editar: u.pode_editar, p_pode_excluir: u.pode_excluir,
     };
-    if (id) await chamarAdmin({ acao: "editar", usuario_id: id, ...base });
-    else await chamarAdmin({ acao: "criar", login: u.login, senha: u.senha, ...base });
+    const r = id
+      ? await supabase.rpc("admin_editar_usuario", { p_id: id, ...comum })
+      : await supabase.rpc("admin_criar_usuario", { p_login: u.login, p_senha: u.senha, ...comum });
+    if (r.error) throw r.error;
   },
-  async trocarSenhaUsuario(id, senha) { await chamarAdmin({ acao: "senha", usuario_id: id, senha }); },
-  async excluirUsuario(id) { await chamarAdmin({ acao: "excluir", usuario_id: id }); },
+  async trocarSenhaUsuario(id, senha) { ok(await supabase.rpc("admin_trocar_senha", { p_id: id, p_senha: senha })); },
+  async excluirUsuario(id) { ok(await supabase.rpc("admin_excluir_usuario", { p_id: id })); },
 
   async auditoria(pagina, porPagina) {
     const from = (pagina - 1) * porPagina;
