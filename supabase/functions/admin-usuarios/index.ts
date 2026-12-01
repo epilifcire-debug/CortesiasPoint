@@ -5,12 +5,12 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const DOMINIO_USUARIO = Deno.env.get("DOMINIO_USUARIO") ?? "pointdoingresso.local";
 const ORIGENS = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
+// Sem ALLOWED_ORIGINS configurado, aceita a origem que chamou (a autorização é feita pelo token).
 const cors = (origin: string | null) => ({
-  "Access-Control-Allow-Origin": origin && ORIGENS.includes(origin) ? origin : ORIGENS[0] ?? "",
+  "Access-Control-Allow-Origin": ORIGENS.length === 0 ? (origin ?? "*") : origin && ORIGENS.includes(origin) ? origin : ORIGENS[0],
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -35,15 +35,13 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   if (req.method !== "POST") return json({ erro: "Método não permitido." }, 405, origin);
 
-  // 1. Quem está chamando?
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: { user }, error: authErr } = await userClient.auth.getUser();
-  if (authErr || !user) return json({ erro: "Sessão inválida. Faça login novamente." }, 401, origin);
-
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+
+  // 1. Quem está chamando? (a própria função valida o token; deploy com "Verify JWT" desligado)
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return json({ erro: "Sessão inválida. Faça login novamente." }, 401, origin);
+  const { data: { user }, error: authErr } = await admin.auth.getUser(token);
+  if (authErr || !user) return json({ erro: "Sessão inválida. Faça login novamente." }, 401, origin);
 
   // 2. É admin ativo? (verificado no banco, nunca pelo que o cliente envia)
   const { data: papel } = await admin
@@ -75,7 +73,10 @@ Deno.serve(async (req) => {
         });
         if (error) {
           const msg = /already|registered|exists/i.test(error.message)
-            ? "Já existe um usuário com este login/e-mail." : "Não foi possível criar o usuário.";
+            ? "Já existe um usuário com este login/e-mail."
+            : /password/i.test(error.message) ? "Senha recusada pelo Supabase: use pelo menos 8 caracteres, com letras e números."
+            : /email/i.test(error.message) ? "Login inválido. Use só letras, números, ponto ou hífen (ou um e-mail completo)."
+            : `Não foi possível criar o usuário (${error.message}).`;
           return json({ erro: msg }, 400, origin);
         }
         // trigger handle_new_user já criou perfil + papel "usuario"; aplica o resto
@@ -111,8 +112,10 @@ Deno.serve(async (req) => {
       default:
         return json({ erro: "Ação desconhecida." }, 400, origin);
     }
-  } catch (_e) {
-    return json({ erro: "Erro interno. Tente novamente." }, 500, origin);
+  } catch (e) {
+    console.error("admin-usuarios", acao, e);
+    const det = (e as { message?: string })?.message ?? "";
+    return json({ erro: `Erro ao salvar o usuário${det ? `: ${det}` : "."}` }, 500, origin);
   }
 });
 

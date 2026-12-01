@@ -86,6 +86,7 @@ export function Login({ aviso }: { aviso?: string }) {
         <p className="login-foot">Ainda não tem acesso? Fale com o administrador.</p>
         {api.modoDemo && <p className="login-foot" style={{ fontSize: 13 }}>Preview: qualquer usuário e senha entram como administrador; use “leitura” para ver o acesso de usuário comum.</p>}
         <p className="efc-sign">by: efcsys</p>
+        <p className="efc-sign" style={{ marginTop: 4, fontSize: 11 }}>v{__APP_VERSION__}</p>
       </div>
     </div>
   );

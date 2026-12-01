@@ -39,5 +39,5 @@ Views (respeitam RLS): `cortesias_lista` (lista e Excel, com `cpf_impressao`), `
 1. Criar o projeto no Supabase e rodar `migrations/20261118000000_cortesias_schema.sql` (SQL Editor ou `supabase db push`). Se `pg_cron` reclamar, ativar em Database → Extensions e rodar de novo a seção 8.
 2. Authentication → Providers → Email: **desativar "Allow new users to sign up"** (só admin cria usuário).
 3. Criar o admin pelo painel e rodar `seed_admin.sql`.
-4. `supabase functions deploy admin-usuarios` e definir secret `ALLOWED_ORIGINS` (URL da Shard Cloud).
+4. Publicar a função `admin-usuarios` com **Verify JWT desligado** (a própria função valida o token). `ALLOWED_ORIGINS` é opcional: vazio aceita qualquer origem; se preencher, use a URL exata do app (ex.: `https://cortesiaspoint.shardweb.app`). Pela CLI: `supabase functions deploy admin-usuarios --no-verify-jwt`.
 5. Importar os dados do Lovable (via SQL Editor, sem `auth.uid()`, os triggers preservam `criado_por`/conferência originais).

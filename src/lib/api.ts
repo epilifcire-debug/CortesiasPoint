@@ -66,16 +66,23 @@ function erroCpf(e: unknown): never {
 
 async function chamarAdmin(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke("admin-usuarios", { body });
-  if (error) {
-    // a function devolve { erro } com mensagem amigável
-    const ctx = (error as { context?: Response }).context;
-    if (ctx && typeof ctx.json === "function") {
-      try { const j = await ctx.json(); if (j?.erro) throw new Error(j.erro); } catch (e) { if (e instanceof Error && e.message) throw e; }
-    }
-    throw new Error("Não foi possível concluir a operação de usuário.");
+  if (!error) {
+    if (data?.erro) throw new Error(data.erro);
+    return data;
   }
-  if (data?.erro) throw new Error(data.erro);
-  return data;
+  // Resposta da função (ou do gateway) com corpo: mostra a mensagem real
+  const ctx = (error as { context?: Response }).context;
+  if (ctx && typeof ctx.status === "number") {
+    let j: Record<string, unknown> | null = null;
+    try { j = await ctx.clone().json(); } catch { /* corpo não é JSON */ }
+    if (j?.erro) throw new Error(String(j.erro));
+    if (ctx.status === 404) throw new Error("A função admin-usuarios não foi encontrada no Supabase. Publique-a em Edge Functions com esse nome.");
+    if (ctx.status === 401) throw new Error("O Supabase recusou o token. Na função admin-usuarios, desligue \"Verify JWT\" e publique de novo.");
+    const det = (j?.msg ?? j?.message ?? j?.error) as string | undefined;
+    throw new Error(`Falha na função de usuários (HTTP ${ctx.status})${det ? `: ${det}` : "."}`);
+  }
+  // Sem resposta: CORS ou rede
+  throw new Error("Não foi possível falar com a função de usuários (bloqueio de CORS ou rede). Confira o secret ALLOWED_ORIGINS ou apague-o.");
 }
 
 export const api: Api = {
