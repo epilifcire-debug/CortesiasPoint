@@ -8,7 +8,7 @@ Gestão de cortesias por evento e setor: cadastro, conferência, impressão, exp
 - `dist/` — build pronto (o que a Shard Cloud serve)
 - `server.mjs` — servidor estático com fallback de SPA (sem dependências)
 - `.shardcloud` — configuração da Shard Cloud (512 MB)
-- `supabase/` — banco, Edge Function `admin-usuarios` e seed do admin (ver `supabase/README.md`)
+- `supabase/` — banco (tabelas, RLS, RPCs de usuários) e seed do admin (ver `supabase/README.md`)
 
 ## Rodar local
 ```bash
