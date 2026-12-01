@@ -19,5 +19,15 @@
     <div id="splash" aria-hidden="true"><img src="logo.png" alt="" width="160" height="160" /></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // se o app não montar em 6s, troca o splash por uma mensagem em vez de congelar
+      setTimeout(function () {
+        var r = document.getElementById("root");
+        if (r && !r.children.length) {
+          var s = document.getElementById("splash");
+          if (s) s.innerHTML = '<div style="text-align:center;font-family:Poppins,sans-serif;padding:24px;color:#2A174B"><img src="logo.png" width="96" height="96" alt=""><p style="margin:16px 0 12px">Não foi possível abrir o app.</p><button onclick="location.reload()" style="min-height:44px;padding:0 20px;border-radius:999px;border:0;background:#4B2E83;color:#fff;font:inherit;cursor:pointer">Tentar de novo</button></div>';
+        }
+      }, 6000);
+    </script>
   </body>
 </html>

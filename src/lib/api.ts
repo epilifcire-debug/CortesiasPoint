@@ -2,8 +2,10 @@ import { createClient, type SupportedStorage } from "@supabase/supabase-js";
 import { soDigitos } from "./format";
 import type { Api, AuditoriaRow, Cortesia, Evento, Filtros, Me, Ordem, UsuarioRow } from "./types";
 
-const URL_ = import.meta.env.VITE_SUPABASE_URL as string;
-const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+// Valores públicos (URL + chave publishable) — ficam no código como padrão
+// para o build nunca sair quebrado se o .env faltar. Nada secreto aqui.
+const URL_ = (import.meta.env.VITE_SUPABASE_URL as string) || "https://vgylblmocamhoxlwjzpp.supabase.co";
+const KEY = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string) || "sb_publishable_htgX9h056pDIi4oIbme_3w_9r9W-skI";
 const DOMINIO = (import.meta.env.VITE_LOGIN_DOMAIN as string) || "pointdoingresso.local";
 const LEMBRAR = "cortesias.lembrar";
 
