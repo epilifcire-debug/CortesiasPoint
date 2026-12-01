@@ -6,7 +6,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const DOMINIO_USUARIO = Deno.env.get("DOMINIO_USUARIO") ?? "pointdoingresso.local";
-const ORIGENS = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const ORIGENS = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean); // tolera barra no final
 
 // Sem ALLOWED_ORIGINS configurado, aceita a origem que chamou (a autorização é feita pelo token).
 const cors = (origin: string | null) => ({
