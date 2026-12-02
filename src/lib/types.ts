@@ -42,6 +42,9 @@ export interface Cortesia {
   conferido_em: string | null;
   data_cadastro: string;
   usuario_responsavel: string | null;
+  ativa: boolean;
+  excluida_em: string | null;
+  excluida_por_nome: string | null;
 }
 
 export interface Filtros {
@@ -52,6 +55,7 @@ export interface Filtros {
   autorizado_por?: string;
   solicitado_por?: string;
   conferido?: "" | "sim" | "nao";
+  situacao?: "" | "excluidas" | "todas"; // "" = só ativas
 }
 
 export type Ordem = "nome" | "evento" | "setor" | "autorizado_por" | "conferido" | "data_cadastro";
@@ -101,6 +105,7 @@ export interface AuditoriaRow {
   pessoa_nome: string | null;
   alteracao: string;
   alterado_por_nome: string | null;
+  restauravel: boolean;
 }
 
 export interface Api {
@@ -124,6 +129,8 @@ export interface Api {
   editar(id: string, c: CortesiaInput): Promise<void>;
   conferir(id: string, valor: boolean): Promise<void>;
   excluir(id: string): Promise<void>;
+  reativar(id: string): Promise<void>;
+  restaurar(auditoriaId: number): Promise<void>;
 
   usuarios(): Promise<UsuarioRow[]>;
   salvarUsuario(id: string | null, u: UsuarioInput): Promise<void>;

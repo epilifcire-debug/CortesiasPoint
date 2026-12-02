@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, FileSpreadsheet, Filter, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, FileSpreadsheet, Filter, Pencil, Plus, Printer, RotateCcw, Search, Trash2 } from "lucide-react";
 import { api } from "@api";
 import type { Cortesia, Filtros, Ordem } from "../lib/types";
-import { mascaraCpf, mensagemErro } from "../lib/format";
+import { dataHoraBR, mascaraCpf, mensagemErro } from "../lib/format";
 import { useMe } from "../lib/session";
 import { useDebounced, useEventos } from "../lib/useEventos";
 import { exportarExcel } from "../lib/excel";
@@ -10,7 +10,7 @@ import { Btn, Confirm, Empty, ErrorBox, Field, IconBtn, SkeletonRows, useDelayed
 import { CortesiaForm } from "./CortesiaForm";
 import { PrintView } from "./PrintView";
 
-const VAZIO: Filtros = { evento_id: "", setor_id: "", nome: "", cpf: "", autorizado_por: "", solicitado_por: "", conferido: "" };
+const VAZIO: Filtros = { evento_id: "", setor_id: "", nome: "", cpf: "", autorizado_por: "", solicitado_por: "", conferido: "", situacao: "" };
 const ORDENS: { v: Ordem; l: string }[] = [
   { v: "nome", l: "Nome" }, { v: "evento", l: "Evento" }, { v: "setor", l: "Setor" },
   { v: "autorizado_por", l: "Autorizado por" }, { v: "conferido", l: "Status" }, { v: "data_cadastro", l: "Data do cadastro" },
@@ -42,6 +42,7 @@ export function Cortesias() {
   const [imprimir, setImprimir] = useState<Cortesia[] | null>(null);
   const [ocupado, setOcupado] = useState<"" | "excel" | "print">("");
   const [conferindo, setConferindo] = useState<Set<string>>(new Set());
+  const [reativando, setReativando] = useState<string | null>(null);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -80,6 +81,12 @@ export function Cortesias() {
       setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, conferido: c.conferido } : r)));
       toast(mensagemErro(e), "error");
     } finally { setConferindo((s) => { const n = new Set(s); n.delete(c.id); return n; }); }
+  }
+
+  async function reativar(c: Cortesia) {
+    setReativando(c.id);
+    try { await api.reativar(c.id); toast(`Cortesia de ${c.nome} reativada.`); carregar(); }
+    catch (e) { toast(mensagemErro(e), "error"); } finally { setReativando(null); }
   }
 
   async function lista(acao: "excel" | "print") {
@@ -156,6 +163,11 @@ export function Cortesias() {
               <option value="">Todos</option><option value="sim">Conferido</option><option value="nao">Não conferido</option>
             </select>
           </Field>
+          <Field label="Situação" htmlFor="fl-si">
+            <select id="fl-si" className="select" value={f.situacao} onChange={(e) => set("situacao", e.target.value)}>
+              <option value="">Ativas</option><option value="excluidas">Excluídas</option><option value="todas">Todas</option>
+            </select>
+          </Field>
         </div>
       </section>
 
@@ -188,7 +200,7 @@ export function Cortesias() {
               {mostrarSkeleton ? <SkeletonRows cols={8} /> : (
                 <tbody style={{ opacity: loading ? .6 : 1, transition: "opacity .15s" }}>
                   {rows.map((c) => (
-                    <tr key={c.id}>
+                    <tr key={c.id} style={c.ativa ? undefined : { opacity: .75 }}>
                       <td className="primary strong">{c.nome}</td>
                       <td data-label="CPF" className="mono">{mascaraCpf(c.cpf)}</td>
                       <td data-label="Evento">{c.evento}</td>
@@ -196,18 +208,24 @@ export function Cortesias() {
                       <td data-label="Autorizado por">{c.autorizado_por ?? "—"}</td>
                       <td data-label="Solicitado por">{c.solicitado_por ?? "—"}</td>
                       <td data-label="Status">
-                        <button className="conf-toggle" aria-pressed={c.conferido} disabled={conferindo.has(c.id)}
+                        {!c.ativa ? (
+                          <span className="badge badge-off" title={c.excluida_em ? `Excluída em ${dataHoraBR(c.excluida_em)}${c.excluida_por_nome ? ` por ${c.excluida_por_nome}` : ""}` : undefined}>Excluída</span>
+                        ) : <button className="conf-toggle" aria-pressed={c.conferido} disabled={conferindo.has(c.id)}
                           aria-label={c.conferido ? `Desmarcar conferência de ${c.nome}` : `Marcar ${c.nome} como conferido`}
                           onClick={() => alternarConferido(c)}>
                           <span className="conf-dot">{c.conferido && <Check size={13} strokeWidth={3} />}</span>
                           <span className={`badge ${c.conferido ? "badge-ok" : "badge-pend"}`}>{c.conferido ? "Conferido" : "Não conferido"}</span>
-                        </button>
+                        </button>}
                       </td>
                       <td className="acts">
                         <div className="row-actions">
-                          <IconBtn label={`Imprimir ${c.nome}`} onClick={() => setImprimir([c])}><Printer size={18} /></IconBtn>
-                          {podeEditar && <IconBtn label={`Editar ${c.nome}`} onClick={() => setForm({ aberto: true, editando: c })}><Pencil size={18} /></IconBtn>}
-                          {podeExcluir && <IconBtn danger label={`Excluir ${c.nome}`} onClick={() => setExcluindo(c)}><Trash2 size={18} /></IconBtn>}
+                          {c.ativa ? <>
+                            <IconBtn label={`Imprimir ${c.nome}`} onClick={() => setImprimir([c])}><Printer size={18} /></IconBtn>
+                            {podeEditar && <IconBtn label={`Editar ${c.nome}`} onClick={() => setForm({ aberto: true, editando: c })}><Pencil size={18} /></IconBtn>}
+                            {podeExcluir && <IconBtn danger label={`Excluir ${c.nome}`} onClick={() => setExcluindo(c)}><Trash2 size={18} /></IconBtn>}
+                          </> : podeExcluir && (
+                            <Btn className="btn" style={{ minHeight: 36, padding: "0 12px" }} loading={reativando === c.id} onClick={() => reativar(c)} aria-label={`Reativar cortesia de ${c.nome}`}><RotateCcw size={16} /> Reativar</Btn>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -215,7 +233,9 @@ export function Cortesias() {
                 </tbody>
               )}
             </table>
-            {!loading && rows.length === 0 && (ativos > 0
+            {!loading && rows.length === 0 && (f.situacao === "excluidas"
+              ? <Empty title="Nenhuma cortesia excluída" text="Cortesias excluídas aparecem aqui e podem ser reativadas." action={<button className="btn" onClick={() => setF(VAZIO)}>Voltar para as ativas</button>} />
+              : ativos > 0
               ? <Empty title="Nenhuma cortesia com esses filtros" text="Ajuste a busca ou limpe os filtros para ver todas." action={<button className="btn" onClick={() => setF(VAZIO)}>Limpar filtros</button>} />
               : <Empty title="Nenhuma cortesia cadastrada" text="Cadastre o primeiro convidado para começar a lista de conferência."
                   action={podeCadastrar ? <button className="btn btn-primary" onClick={() => setForm({ aberto: true, editando: null })}><Plus size={18} /> Nova cortesia</button> : undefined} />)}
@@ -234,10 +254,10 @@ export function Cortesias() {
       </section>
 
       {form.aberto && <CortesiaForm eventos={eventos} editando={form.editando} onClose={() => setForm({ aberto: false, editando: null })} onSaved={carregar} />}
-      {excluindo && <Confirm title={`Excluir a cortesia de ${excluindo.nome}?`} text="A exclusão fica registrada na auditoria e não pode ser desfeita."
+      {excluindo && <Confirm title={`Excluir a cortesia de ${excluindo.nome}?`} text="Ela sai da lista, da impressão e do relatório. Para desfazer, filtre Situação → Excluídas e clique em Reativar."
         action="Excluir cortesia" onClose={() => setExcluindo(null)}
         onConfirm={async () => {
-          try { await api.excluir(excluindo.id); toast("Cortesia excluída."); carregar(); }
+          try { await api.excluir(excluindo.id); toast("Cortesia excluída. Dá para reativar em Situação → Excluídas."); carregar(); }
           catch (e) { toast(mensagemErro(e), "error"); }
         }} />}
       {imprimir && <PrintView rows={imprimir} titulo={imprimir.length === 1 ? "Cortesia" : "Lista de cortesias"} />}

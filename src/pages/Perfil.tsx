@@ -67,7 +67,7 @@ export default function Perfil() {
           <p className="field-hint" style={{ marginBottom: 14 }}>Sair encerra o acesso neste aparelho.</p>
           <button className="btn btn-danger" onClick={() => api.sair()}><LogOut size={16} /> Sair do sistema</button>
         </section>
-        <p className="field-hint" style={{ marginTop: 20, textAlign: "center" }}>Desenvolvido por EFCsys • Todos os direitos reservados.</p>
+        <p className="field-hint" style={{ marginTop: 20, textAlign: "center" }}>Desenvolvido por EFCsys • Todos os direitos reservados.<br />by: efcsys · v{__APP_VERSION__}</p>
       </div>
     </>
   );

@@ -52,6 +52,8 @@ function aplicarFiltros(q: any, f: Filtros) {
   if (f.solicitado_por?.trim()) q = q.ilike("solicitado_por", `%${f.solicitado_por.trim()}%`);
   if (f.conferido === "sim") q = q.eq("conferido", true);
   if (f.conferido === "nao") q = q.eq("conferido", false);
+  if (f.situacao === "excluidas") q = q.eq("ativa", false);
+  else if (f.situacao !== "todas") q = q.eq("ativa", true);
   return q;
 }
 
@@ -175,11 +177,9 @@ export const api: Api = {
   },
 
   async conferir(id, valor) { ok(await supabase.from("cortesias").update({ conferido: valor }).eq("id", id)); },
-  async excluir(id) {
-    const r = await supabase.from("cortesias").delete().eq("id", id).select("id");
-    if (r.error) throw r.error;
-    if (!r.data?.length) throw new Error("Você não tem permissão para excluir esta cortesia.");
-  },
+  async excluir(id) { ok(await supabase.rpc("excluir_cortesia", { p_id: id })); },
+  async reativar(id) { ok(await supabase.rpc("reativar_cortesia", { p_id: id })); },
+  async restaurar(auditoriaId) { ok(await supabase.rpc("restaurar_cortesia", { p_auditoria_id: auditoriaId })); },
 
   async usuarios() {
     const us = ok(await supabase.from("usuarios")
