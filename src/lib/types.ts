@@ -5,6 +5,7 @@ export interface Me {
   nome: string;
   email: string;
   papel: Papel;
+  master: boolean;
   evento_id: string | null;
   setor_id: string | null;
   pode_cadastrar: boolean;
@@ -76,6 +77,7 @@ export interface UsuarioRow {
   email: string;
   ativo: boolean;
   papel: Papel;
+  master?: boolean;
   evento_id: string | null;
   setor_id: string | null;
   evento: string | null;

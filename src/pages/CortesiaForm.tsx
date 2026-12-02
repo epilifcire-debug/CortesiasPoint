@@ -38,6 +38,8 @@ export function CortesiaForm({ eventos, editando, onClose, onSaved }: {
     autorizado_por: localStorage.getItem("cortesias.ultimoAutorizado") ?? "", solicitado_por: "",
   });
   const [erros, setErros] = useState<Erros>({});
+  // "Solicitado por" já preenchido: só o Admin Master altera ou apaga
+  const solicitadoTravado = !!editando?.solicitado_por?.trim() && !me.master;
   const [erroGeral, setErroGeral] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -119,8 +121,10 @@ export function CortesiaForm({ eventos, editando, onClose, onSaved }: {
             <input id="f-autorizado_por" className="input" value={v.autorizado_por}
               onChange={(e) => set("autorizado_por", e.target.value)} onBlur={() => blur("autorizado_por")} aria-invalid={inv("autorizado_por")} />
           </Field>
-          <Field label="Solicitado por" htmlFor="f-solicitado_por">
-            <input id="f-solicitado_por" className="input" value={v.solicitado_por} onChange={(e) => set("solicitado_por", e.target.value)} />
+          <Field label="Solicitado por" htmlFor="f-solicitado_por"
+            hint={solicitadoTravado ? "Só o Admin Master pode alterar ou apagar." : editando?.solicitado_por && me.master ? "Apague o texto para deixar em branco." : undefined}>
+            <input id="f-solicitado_por" className="input" value={v.solicitado_por} readOnly={solicitadoTravado} disabled={solicitadoTravado}
+              onChange={(e) => set("solicitado_por", e.target.value)} />
           </Field>
         </div>
         {!editando && <p className="field-hint">Depois de salvar, o formulário continua aberto para o próximo cadastro.</p>}

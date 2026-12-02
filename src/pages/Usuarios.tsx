@@ -129,7 +129,7 @@ export default function Usuarios() {
                 <tr key={u.id} style={{ opacity: u.ativo ? 1 : .6 }}>
                   <td className="primary strong">{u.nome}{u.id === me.id && <span className="field-hint"> (você)</span>}</td>
                   <td data-label="Login">{u.email}</td>
-                  <td data-label="Papel">{u.papel === "admin" ? <span className="badge badge-admin"><ShieldCheck size={12} /> Admin</span> : <span className="badge badge-user">Usuário</span>}</td>
+                  <td data-label="Papel">{u.papel === "admin" ? <span className="badge badge-admin"><ShieldCheck size={12} /> {u.master ? "Admin Master" : "Admin"}</span> : <span className="badge badge-user">Usuário</span>}</td>
                   <td data-label="Evento">{u.evento ?? "—"}</td>
                   <td data-label="Setor">{u.papel === "admin" ? "—" : u.setor ?? "Todos"}</td>
                   <td data-label="Ativo">

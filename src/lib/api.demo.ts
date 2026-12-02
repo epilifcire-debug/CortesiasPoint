@@ -51,7 +51,7 @@ const audit: AuditoriaRow[] = cortesias.slice(0, 12).map((c, i) => ({
 }));
 
 let logado = false;
-let me: Me = { id: "u1", nome: "Administrador", email: "administrador@pointdoingresso.local", papel: "admin", evento_id: null, setor_id: null, pode_cadastrar: true, pode_editar: true, pode_excluir: true, foto_url: null };
+let me: Me = { id: "u1", nome: "Administrador", email: "administrador@pointdoingresso.local", papel: "admin", master: true, evento_id: null, setor_id: null, pode_cadastrar: true, pode_editar: true, pode_excluir: true, foto_url: null };
 const listeners = new Set<(l: boolean) => void>();
 
 const aberto = (id: string) => { const e = eventos.find((x) => x.id === id)!; return e.ativo && e.data_evento >= hojeISO(); };
@@ -83,8 +83,8 @@ export const api: Api = {
     await wait(400);
     if (!login.trim() || !senha) throw new Error("Usuário ou senha incorretos.");
     // no preview: "leitura" entra como usuário comum para mostrar o escopo restrito
-    if (/leitura/i.test(login)) me = { ...me, id: "u2", nome: "Leitura Área VIP", email: "leitura.vip@exemplo.com", papel: "usuario", evento_id: "ev1", setor_id: "s1", pode_editar: false, pode_excluir: false };
-    else me = { ...me, id: "u1", nome: "Administrador", email: "administrador@pointdoingresso.local", papel: "admin", evento_id: null, setor_id: null, pode_editar: true, pode_excluir: true };
+    if (/leitura/i.test(login)) me = { ...me, id: "u2", nome: "Leitura Área VIP", email: "leitura.vip@exemplo.com", papel: "usuario", master: false, evento_id: "ev1", setor_id: "s1", pode_editar: false, pode_excluir: false };
+    else me = { ...me, id: "u1", nome: "Administrador", email: "administrador@pointdoingresso.local", papel: "admin", master: true, evento_id: null, setor_id: null, pode_editar: true, pode_excluir: true };
     logado = true; listeners.forEach((l) => l(true));
   },
   async sair() { logado = false; listeners.forEach((l) => l(false)); },

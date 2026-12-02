@@ -107,6 +107,7 @@ export const api: Api = {
       nome: perfil.nome as string,
       email: perfil.email as string,
       papel: papeis.some((p) => p.papel === "admin") ? "admin" : "usuario",
+      master: !!perfil.master,
       evento_id: perfil.evento_id as string | null,
       setor_id: perfil.setor_id as string | null,
       pode_cadastrar: !!perfil.pode_cadastrar,
@@ -183,11 +184,11 @@ export const api: Api = {
 
   async usuarios() {
     const us = ok(await supabase.from("usuarios")
-      .select("id,nome,email,ativo,evento_id,setor_id,pode_cadastrar,pode_editar,pode_excluir,eventos(nome),setores(nome)")
+      .select("*,eventos(nome),setores(nome)")
       .order("nome")) as unknown as (Record<string, unknown> & { eventos: { nome: string } | null; setores: { nome: string } | null })[];
     const ps = ok(await supabase.from("usuario_papeis").select("usuario_id,papel")) as { usuario_id: string; papel: string }[];
     return us.map((u) => ({
-      id: u.id as string, nome: u.nome as string, email: u.email as string, ativo: !!u.ativo,
+      id: u.id as string, nome: u.nome as string, email: u.email as string, ativo: !!u.ativo, master: !!u.master,
       papel: ps.some((p) => p.usuario_id === u.id && p.papel === "admin") ? "admin" : "usuario",
       evento_id: u.evento_id as string | null, setor_id: u.setor_id as string | null,
       evento: u.eventos?.nome ?? null, setor: u.setores?.nome ?? null,
