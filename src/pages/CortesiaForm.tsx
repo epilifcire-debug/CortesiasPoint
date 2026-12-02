@@ -122,7 +122,7 @@ export function CortesiaForm({ eventos, editando, onClose, onSaved }: {
               onChange={(e) => set("autorizado_por", e.target.value)} onBlur={() => blur("autorizado_por")} aria-invalid={inv("autorizado_por")} />
           </Field>
           <Field label="Solicitado por" htmlFor="f-solicitado_por"
-            hint={solicitadoTravado ? "Só o Admin Master pode alterar ou apagar." : editando?.solicitado_por && me.master ? "Apague o texto para deixar em branco." : undefined}>
+            hint={editando?.solicitado_por && me.master ? "Apague o texto para deixar em branco." : undefined}>
             <input id="f-solicitado_por" className="input" value={v.solicitado_por} readOnly={solicitadoTravado} disabled={solicitadoTravado}
               onChange={(e) => set("solicitado_por", e.target.value)} />
           </Field>
