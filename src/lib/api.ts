@@ -177,6 +177,11 @@ export const api: Api = {
     if (r.error) erroCpf(r.error);
   },
 
+  async estadoConferencia(id) {
+    const r = await supabase.from("cortesias").select("conferido,conferido_em").eq("id", id).maybeSingle();
+    if (r.error) throw r.error;
+    return r.data as { conferido: boolean; conferido_em: string | null } | null;
+  },
   async conferir(id, valor) { ok(await supabase.from("cortesias").update({ conferido: valor }).eq("id", id)); },
   async excluir(id) { ok(await supabase.rpc("excluir_cortesia", { p_id: id })); },
   async reativar(id) { ok(await supabase.rpc("reativar_cortesia", { p_id: id })); },

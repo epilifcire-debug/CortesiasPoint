@@ -142,6 +142,7 @@ export const api: Api = {
     Object.assign(r, { nome: c.nome.trim(), cpf, telefone: soDigitos(c.telefone) || null, evento_id: c.evento_id, setor_id: c.setor_id, autorizado_por: c.autorizado_por || null, solicitado_por: c.solicitado_por || null });
     log("UPDATE", r.nome, "Dados alterados");
   },
+  async estadoConferencia(id) { const r = cortesias.find((x) => x.id === id); return r ? { conferido: r.conferido, conferido_em: r.conferido_em } : null; },
   async conferir(id, v) {
     await wait(150); const r = cortesias.find((x) => x.id === id)!;
     if (!aberto(r.evento_id) && me.papel !== "admin") throw new Error("Este evento está inativo e só pode ser consultado.");

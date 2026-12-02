@@ -4,6 +4,7 @@ import { api } from "@api";
 import type { Me } from "./lib/types";
 import { MeCtx } from "./lib/session";
 import { mensagemErro } from "./lib/format";
+import { eRede } from "./lib/offline";
 import { ErrorBox, ToastProvider } from "./components/ui";
 import { Layout } from "./components/Layout";
 import { Login } from "./pages/Login";
@@ -26,8 +27,13 @@ export function App() {
   const carregar = useCallback(async () => {
     try {
       if (!(await api.sessaoAtiva())) { setMe(null); setEstado("fora"); return; }
-      setMe(await api.me()); setEstado("dentro");
+      const m = await api.me();
+      try { localStorage.setItem("cortesias.me", JSON.stringify(m)); } catch { /* */ }
+      setMe(m); setEstado("dentro");
     } catch (e) {
+      // sem internet: entra com o último perfil conhecido para usar a reserva offline
+      const salvo = (() => { try { return JSON.parse(localStorage.getItem("cortesias.me") ?? "null") as Me | null; } catch { return null; } })();
+      if (salvo && eRede(e)) { setMe(salvo); setEstado("dentro"); return; }
       const msg = mensagemErro(e);
       if (/sessão|desativado/i.test(msg)) { setErro(msg); setMe(null); setEstado("fora"); }
       else { setErro(msg); setEstado("erro"); }

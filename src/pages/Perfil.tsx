@@ -4,6 +4,7 @@ import { api } from "@api";
 import { iniciais, mensagemErro } from "../lib/format";
 import { useMe } from "../lib/session";
 import { Btn, Field, useToast } from "../components/ui";
+import { SairBotao } from "../components/Sair";
 
 export default function Perfil() {
   const { me, recarregar } = useMe();
@@ -65,7 +66,7 @@ export default function Perfil() {
         <section className="card card-pad">
           <h2 style={{ marginBottom: 6 }}>Sessão</h2>
           <p className="field-hint" style={{ marginBottom: 14 }}>Sair encerra o acesso neste aparelho.</p>
-          <button className="btn btn-danger" onClick={() => api.sair()}><LogOut size={16} /> Sair do sistema</button>
+          <SairBotao className="btn btn-danger"><LogOut size={16} /> Sair do sistema</SairBotao>
         </section>
         <p className="field-hint" style={{ marginTop: 20, textAlign: "center" }}>Desenvolvido por EFCsys • Todos os direitos reservados.<br />by: efcsys · v{__APP_VERSION__}</p>
       </div>

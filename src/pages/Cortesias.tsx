@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, FileSpreadsheet, Filter, Pencil, Plus, Printer, RotateCcw, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, CloudOff, Download, FileSpreadsheet, Filter, Pencil, Plus, Printer, RotateCcw, Search, Trash2, WifiOff } from "lucide-react";
 import { api } from "@api";
 import type { Cortesia, Filtros, Ordem } from "../lib/types";
 import { dataHoraBR, mascaraCpf, mensagemErro } from "../lib/format";
@@ -9,6 +9,8 @@ import { exportarExcel } from "../lib/excel";
 import { Btn, Confirm, Empty, ErrorBox, Field, IconBtn, SkeletonRows, useDelayed, useToast } from "../components/ui";
 import { CortesiaForm } from "./CortesiaForm";
 import { PrintView } from "./PrintView";
+import { conferirOffline, eRede, enviarFila, espelhar, useOnline, useReserva } from "../lib/offline";
+import { ListaOffline, PainelOffline, prepararOffline } from "./Offline";
 
 const VAZIO: Filtros = { evento_id: "", setor_id: "", nome: "", cpf: "", autorizado_por: "", solicitado_por: "", conferido: "", situacao: "" };
 const ORDENS: { v: Ordem; l: string }[] = [
@@ -43,17 +45,53 @@ export function Cortesias() {
   const [ocupado, setOcupado] = useState<"" | "excel" | "print">("");
   const [conferindo, setConferindo] = useState<Set<string>>(new Set());
   const [reativando, setReativando] = useState<string | null>(null);
+  const online = useOnline();
+  const { reserva, fila } = useReserva();
+  const [falhaRede, setFalhaRede] = useState(false);
+  const [painelOffline, setPainelOffline] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const modoOffline = !!reserva && (!online || falhaRede);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   const carregar = useCallback(async () => {
     setLoading(true); setErro("");
     try {
       const r = await api.cortesias(fd, ordem, asc, pagina, porPagina);
-      setRows(r.rows); setTotal(r.total);
-    } catch (e) { setErro(mensagemErro(e)); } finally { setLoading(false); }
+      setRows(r.rows); setTotal(r.total); setFalhaRede(false);
+    } catch (e) {
+      if (eRede(e)) setFalhaRede(true);
+      setErro(mensagemErro(e));
+    } finally { setLoading(false); }
   }, [fd, ordem, asc, pagina, porPagina]);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => { setPagina(1); try { sessionStorage.setItem("cortesias.filtros", JSON.stringify(fd)); } catch { /* */ } }, [fd]);
+
+  // sinal voltou: envia as conferências feitas offline e recarrega
+  useEffect(() => {
+    if (!online || fila.length === 0 || enviando) return;
+    let vivo = true;
+    (async () => {
+      setEnviando(true);
+      try {
+        const r = await enviarFila(api);
+        if (!vivo) return;
+        if (r.enviados) toast(`${r.enviados} conferência(s) feitas offline enviadas.`);
+        if (r.ignorados) toast(`${r.ignorados} conferência(s) offline não aplicadas (outra pessoa já conferiu ou a cortesia foi excluída).`, "error");
+        setFalhaRede(false); carregar();
+      } finally { if (vivo) setEnviando(false); }
+    })();
+    return () => { vivo = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, fila.length]);
+
+  // com internet, mantém a reserva em dia a cada 2 min (marcações de outros aparelhos)
+  useEffect(() => {
+    if (!online || !reserva || fila.length) return;
+    const ev = eventos.find((e) => e.id === reserva.evento.id);
+    if (!ev) return;
+    const t = setInterval(() => { if (document.visibilityState === "visible") prepararOffline(ev).catch(() => {}); }, 120_000);
+    return () => clearInterval(t);
+  }, [online, reserva?.evento.id, fila.length, eventos]);
 
   // impressão: monta a lista e chama o diálogo do navegador
   useEffect(() => {
@@ -76,8 +114,13 @@ export function Cortesias() {
   async function alternarConferido(c: Cortesia) {
     setConferindo((s) => new Set(s).add(c.id));
     setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, conferido: !c.conferido } : r))); // otimista
-    try { await api.conferir(c.id, !c.conferido); }
+    try { await api.conferir(c.id, !c.conferido); espelhar(c.id, !c.conferido); }
     catch (e) {
+      if (eRede(e) && reserva?.itens.some((i) => i.id === c.id)) {
+        conferirOffline(c.id, !c.conferido); setFalhaRede(true);
+        toast("Sem internet: conferência guardada no aparelho e será enviada depois.");
+        return;
+      }
       setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, conferido: c.conferido } : r)));
       toast(mensagemErro(e), "error");
     } finally { setConferindo((s) => { const n = new Set(s); n.delete(c.id); return n; }); }
@@ -112,11 +155,33 @@ export function Cortesias() {
       <div className="page-head">
         <div><h1>Cortesias</h1><p>Gerencie os convites emitidos.</p></div>
         <div className="page-actions">
+          <button className="btn" onClick={() => setPainelOffline(true)} aria-label="Modo offline">
+            {reserva ? <><CloudOff size={18} /> Offline pronto</> : <><Download size={18} /> Preparar offline</>}
+          </button>
+          {!modoOffline && <>
           <Btn className="btn" loading={ocupado === "print"} onClick={() => lista("print")}><Printer size={18} /> Imprimir</Btn>
           <Btn className="btn" loading={ocupado === "excel"} onClick={() => lista("excel")}><FileSpreadsheet size={18} /> Exportar Excel</Btn>
           {podeCadastrar && <button className="btn btn-primary" onClick={() => setForm({ aberto: true, editando: null })}><Plus size={18} /> Nova cortesia</button>}
+          </>}
         </div>
       </div>
+
+      {modoOffline && reserva && (
+        <div className="offline-banner" role="status">
+          <WifiOff size={18} />
+          <span><b>Sem internet</b> — usando a reserva do aparelho (atualizada em {new Date(reserva.gerado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}).
+            {fila.length > 0 && <> {fila.length} conferência(s) aguardando envio.</>}</span>
+          {online && <button className="btn" style={{ minHeight: 36 }} onClick={() => { setFalhaRede(false); carregar(); }}>Tentar online</button>}
+        </div>
+      )}
+      {!modoOffline && fila.length > 0 && (
+        <div className="offline-banner" role="status"><CloudOff size={18} /> Enviando {fila.length} conferência(s) feitas sem internet…</div>
+      )}
+      {!online && !reserva && (
+        <div className="offline-banner" role="status"><WifiOff size={18} /> Sem internet e sem reserva neste aparelho. Da próxima vez, toque em “Preparar offline” antes do evento.</div>
+      )}
+
+      {modoOffline && reserva ? <ListaOffline reserva={reserva} pendentes={new Set(fila.map((p) => p.id))} /> : <>
 
       <section className="card card-pad" aria-labelledby="filtros-t">
         <div className="card-head">
@@ -253,6 +318,9 @@ export function Cortesias() {
         )}
       </section>
 
+      </>}
+
+      {painelOffline && <PainelOffline eventos={eventos} eventoAtual={f.evento_id ?? ""} online={online && !falhaRede} onClose={() => setPainelOffline(false)} />}
       {form.aberto && <CortesiaForm eventos={eventos} editando={form.editando} onClose={() => setForm({ aberto: false, editando: null })} onSaved={carregar} />}
       {excluindo && <Confirm title={`Excluir a cortesia de ${excluindo.nome}?`} text="Ela sai da lista, da impressão e do relatório. Para desfazer, filtre Situação → Excluídas e clique em Reativar."
         action="Excluir cortesia" onClose={() => setExcluindo(null)}

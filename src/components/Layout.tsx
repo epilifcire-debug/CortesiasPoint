@@ -3,7 +3,7 @@ import { BarChart3, CalendarDays, History, LogOut, Ticket, User, Users } from "l
 import { api } from "@api";
 import { useMe } from "../lib/session";
 import { iniciais } from "../lib/format";
-import { IconBtn } from "./ui";
+import { SairBotao } from "./Sair";
 
 const LOGO = `${import.meta.env.BASE_URL}logo.png`;
 
@@ -47,7 +47,7 @@ export function Layout() {
             <span><b>{me.nome}</b><small>{admin ? "Administrador" : "Usuário"}</small></span>
             <span className="avatar">{me.foto_url ? <img src={me.foto_url} alt="" /> : iniciais(me.nome)}</span>
           </NavLink>
-          <IconBtn label="Sair" onClick={() => api.sair()}><LogOut size={20} /></IconBtn>
+          <SairBotao className="icon-btn" label="Sair"><LogOut size={20} /></SairBotao>
         </header>
         <main className="content" id="conteudo">
           <Outlet />

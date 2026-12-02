@@ -130,6 +130,7 @@ export interface Api {
   cadastrar(c: CortesiaInput): Promise<void>;
   editar(id: string, c: CortesiaInput): Promise<void>;
   conferir(id: string, valor: boolean): Promise<void>;
+  estadoConferencia(id: string): Promise<{ conferido: boolean; conferido_em: string | null } | null>;
   excluir(id: string): Promise<void>;
   reativar(id: string): Promise<void>;
   restaurar(auditoriaId: number): Promise<void>;
