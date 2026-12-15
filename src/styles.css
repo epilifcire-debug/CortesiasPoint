@@ -378,3 +378,39 @@ td.strong { font-weight: 500; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- Login: card da transição íris ---------- */
+.login-card { position: relative; overflow: hidden; border-radius: 20px; padding: 4px 2px 6px; --transicao: var(--roxo); --transicao-borda: var(--verde); }
+.login-esqueci { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 4px; }
+.login-esqueci .btn { margin-top: 14px; min-height: 52px; border-radius: 14px; }
+.efc-sign a, .sidebar-foot a { color: inherit; text-decoration: none; }
+.efc-sign a:hover, .sidebar-foot a:hover { text-decoration: underline; }
+
+/* ---------- Telas de erro: convite inválido com canhoto ---------- */
+.err-screen { min-height: 70vh; display: grid; place-items: center; align-content: center; gap: 18px; padding: 32px 16px; text-align: center; }
+.err-ticket { display: grid; grid-template-columns: 1fr 120px; width: min(620px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; text-align: left; }
+.err-main { padding: 28px; display: flex; flex-direction: column; gap: 10px; }
+.err-main img { border-radius: 16px; }
+.err-main h1 { font-size: 24px; }
+.err-main p { color: var(--muted); }
+.err-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.err-det { font-size: 13px; color: var(--muted); }
+.err-det code { display: block; margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+.err-stub { position: relative; border-left: 2px dashed var(--border); background: var(--roxo-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--roxo); }
+.err-stub::before, .err-stub::after { content: ""; position: absolute; left: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); border: 1px solid var(--border); }
+.err-stub::before { top: -9px; } .err-stub::after { bottom: -9px; }
+.err-stub span { font-size: 30px; font-weight: 700; letter-spacing: .02em; }
+.err-stub small { font-size: 10px; font-weight: 600; letter-spacing: .12em; writing-mode: vertical-rl; transform: rotate(180deg); }
+@media (max-width: 560px) {
+  .err-ticket { grid-template-columns: 1fr; }
+  .err-stub { border-left: 0; border-top: 2px dashed var(--border); flex-direction: row; padding: 12px; }
+  .err-stub::before { top: -9px; left: -9px; } .err-stub::after { top: -9px; bottom: auto; left: auto; right: -9px; }
+  .err-stub small { writing-mode: horizontal-tb; transform: none; }
+}
+
+/* ---------- Página de atualização ---------- */
+.update-card { position: fixed; z-index: 95; right: 24px; bottom: 24px; width: min(380px, calc(100% - 32px)); display: flex; gap: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--roxo); border-radius: var(--radius); box-shadow: 0 16px 48px rgba(27,15,51,.18); animation: fadeIn .2s var(--ease-out); }
+.update-card img { border-radius: 12px; flex: none; }
+.update-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.update-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+@media (max-width: 860px) { .update-card { left: 16px; right: 16px; width: auto; bottom: calc(var(--bottom-nav) + 16px + env(safe-area-inset-bottom)); } }

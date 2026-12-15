@@ -34,7 +34,7 @@ export function Layout() {
             <NavLink key={to} to={to}><I size={18} strokeWidth={1.8} /> {label}</NavLink>
           ))}
         </nav>
-        <div className="sidebar-foot">by: efcsys<br /><span style={{ fontSize: 11 }}>v{__APP_VERSION__}</span></div>
+        <div className="sidebar-foot"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><br /><span style={{ fontSize: 11 }}>v{__APP_VERSION__}</span></div>
       </aside>
 
       <div className="main">

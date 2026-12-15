@@ -1,6 +1,8 @@
-DISPLAY_NAME=Cortesias Point
+DISPLAY_NAME=cortesias-point
 DESCRIPTION=Point do Ingresso - gestao de cortesias (PWA)
-MAIN=server.mjs
 MEMORY=512
-VERSION=LATEST
+VERSION=26.12.1
+LANGUAGE=node
+CUSTOM_COMMAND=npm run build && npm start
 SUBDOMAIN=cortesiaspoint
+APPID=ffa6afe7-8ec6-4ea0-b3b8-4328c3cdb230

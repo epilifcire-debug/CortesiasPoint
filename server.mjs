@@ -26,7 +26,7 @@ createServer(async (req, res) => {
     try { isFile = (await stat(path)).isFile(); } catch {}
     if (!isFile) path = join(DIST, "index.html");          // fallback SPA
     const ext = extname(path);
-    const cache = ext === ".html" || path.endsWith("sw.js") || ext === ".webmanifest"
+    const cache = ext === ".html" || ext === ".json" || path.endsWith("sw.js") || ext === ".webmanifest"
       ? "no-cache" : url.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=86400";
     res.writeHead(200, { ...SEC, "Content-Type": TYPES[ext] ?? "application/octet-stream", "Cache-Control": cache });
     res.end(await readFile(path));

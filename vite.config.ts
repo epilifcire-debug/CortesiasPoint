@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => ({
   define: { __APP_VERSION__: JSON.stringify(VERSAO) },
   plugins: [
     react(),
+    // version.json: a página de atualização lê daqui a versão nova (fora do cache do PWA)
+    { name: "versao", generateBundle() { this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ versao: VERSAO }) }); } },
     // PWA só no app real; o preview (demo) roda como página simples
     ...(mode === "demo" ? [] : [VitePWA({
       registerType: "prompt",

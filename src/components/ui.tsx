@@ -41,7 +41,7 @@ export function Field({ label, req, error, hint, children, className = "", htmlF
 }
 
 /* ---------- Botão com loading ---------- */
-export function Btn({ loading, children, className = "btn", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }) {
+export function Btn({ loading, children, className = "btn", ...p }: React.ComponentProps<"button"> & { loading?: boolean }) {
   return (
     <button {...p} className={className} disabled={p.disabled || loading} aria-busy={loading || undefined}>
       {loading && <Loader2 size={16} className="spin" />}
