@@ -21,10 +21,17 @@ createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     if (url.pathname === "/health") { res.writeHead(200, SEC); return res.end("ok"); }
     let path = normalize(join(DIST, decodeURIComponent(url.pathname)));
-    if (!path.startsWith(DIST)) { res.writeHead(400, SEC); return res.end(); }
+    if (path !== DIST && !path.startsWith(DIST + "/")) { res.writeHead(400, SEC); return res.end(); }
     let isFile = false;
     try { isFile = (await stat(path)).isFile(); } catch {}
-    if (!isFile) path = join(DIST, "index.html");          // fallback SPA
+    if (!isFile) {
+      // arquivo de build que não existe mais (deploy novo): 404 de verdade, não o index.html
+      if (url.pathname.startsWith("/assets/") || /\.(js|css|png|svg|json|woff2|ico|webmanifest)$/.test(url.pathname)) {
+        res.writeHead(404, { ...SEC, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" });
+        return res.end("Não encontrado");
+      }
+      path = join(DIST, "index.html");          // fallback SPA
+    }
     const ext = extname(path);
     const cache = ext === ".html" || ext === ".json" || path.endsWith("sw.js") || ext === ".webmanifest"
       ? "no-cache" : url.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=86400";

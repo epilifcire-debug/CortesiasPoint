@@ -3,7 +3,15 @@ import { useRegisterSW } from "virtual:pwa-register/react";
 
 // Página de atualização (regra EFCsys): mostra vAtual → vNova e só recarrega quando a pessoa escolher.
 export function UpdatePrompt() {
-  const { needRefresh: [precisa, setPrecisa], updateServiceWorker } = useRegisterSW();
+  const { needRefresh: [precisa, setPrecisa], updateServiceWorker } = useRegisterSW({
+    // app aberto o dia todo no evento: procura versão nova a cada 30 min e ao voltar para a aba
+    onRegisteredSW(_url, reg) {
+      if (!reg) return;
+      const checar = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      setInterval(checar, 30 * 60 * 1000);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checar(); });
+    },
+  });
   const [nova, setNova] = useState("");
   const [atualizando, setAtualizando] = useState(false);
 

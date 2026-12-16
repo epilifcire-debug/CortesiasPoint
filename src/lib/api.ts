@@ -73,8 +73,9 @@ export const api: Api = {
 
   async entrar(login, senha, lembrar) {
     try { localStorage.setItem(LEMBRAR, lembrar ? "1" : "0"); } catch { /* */ }
+    // mesma regra do banco (private.login_para_email): espaços viram ponto
     const l = login.trim().toLowerCase();
-    const email = l.includes("@") ? l : `${l}@${DOMINIO}`;
+    const email = l.includes("@") ? l : `${l.replace(/\s+/g, ".")}@${DOMINIO}`;
     const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
     if (error) throw error;
   },
