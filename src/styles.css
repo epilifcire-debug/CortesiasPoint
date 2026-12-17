@@ -419,3 +419,4 @@ td.strong { font-weight: 500; }
 .arquivados { margin-top: 28px; }
 .arquivados summary { cursor: pointer; font-weight: 600; color: var(--muted); min-height: 44px; display: flex; align-items: center; }
 .arquivados .event-card { opacity: .8; }
+.event-card .ev-foot { flex-wrap: wrap; gap: 8px; }

@@ -104,11 +104,13 @@ export const api: Api = {
   },
   async editarEvento(id, patch) { await wait(); Object.assign(eventos.find((e) => e.id === id)!, patch); },
   async arquivarEvento(id, arquivar) { await wait(); Object.assign(eventos.find((e) => e.id === id)!, { arquivado: arquivar }); },
-  async apagarEvento(id) {
-    await wait();
+  async limparEvento(id) {
+    await wait(); const n = cortesias.filter((c) => c.evento_id === id).length;
     cortesias = cortesias.filter((c) => c.evento_id !== id);
-    eventos.splice(eventos.findIndex((e) => e.id === id), 1);
+    Object.assign(eventos.find((e) => e.id === id)!, { limpo_em: new Date().toISOString() });
+    return n;
   },
+
   async removerEvento(id) {
     await wait();
     if (cortesias.some((c) => c.evento_id === id)) throw new Error("Não é possível remover: existem cortesias ligadas a este item.");

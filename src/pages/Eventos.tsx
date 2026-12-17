@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { CalendarDays, Plus, Power, Tag, Trash2, X , Archive, ArchiveRestore } from "lucide-react";
+import { CalendarDays, Plus, Power, Tag, Trash2, X , Archive, ArchiveRestore, Eraser } from "lucide-react";
 import { api } from "@api";
 import type { Evento } from "../lib/types";
 import { dataBR, hojeISO, mensagemErro } from "../lib/format";
@@ -52,7 +52,7 @@ function CardEvento({ ev, onChange }: { ev: Evento; onChange: () => void }) {
   const toast = useToast();
   const [novo, setNovo] = useState("");
   const [add, setAdd] = useState(false);
-  const [confirmar, setConfirmar] = useState<null | "evento" | "arquivar" | "apagar" | { id: string; nome: string }>(null);
+  const [confirmar, setConfirmar] = useState<null | "evento" | "arquivar" | "limpar" | { id: string; nome: string }>(null);
   const passou = ev.data_evento < hojeISO();
   const { me } = useMe();
 
@@ -63,7 +63,7 @@ function CardEvento({ ev, onChange }: { ev: Evento; onChange: () => void }) {
   return (
     <article className="card event-card">
       <div className="ev-head">
-        <div><h3>{ev.nome}</h3><div className="ev-date"><CalendarDays size={13} style={{ verticalAlign: -2 }} /> {dataBR(ev.data_evento)}</div></div>
+        <div><h3>{ev.nome}</h3><div className="ev-date"><CalendarDays size={13} style={{ verticalAlign: -2 }} /> {dataBR(ev.data_evento)}{ev.limpo_em && <> · dados limpos em {dataBR(ev.limpo_em)}</>}</div></div>
         <span className={`badge ${ev.aberto ? "badge-ok" : "badge-off"}`}>{ev.arquivado ? "Arquivado" : ev.aberto ? "Ativo" : passou ? "Encerrado" : "Inativo"}</span>
       </div>
       <div>
@@ -87,21 +87,27 @@ function CardEvento({ ev, onChange }: { ev: Evento; onChange: () => void }) {
       {ev.arquivado ? (
         <div className="ev-foot">
           <button className="btn" onClick={() => run(() => api.arquivarEvento(ev.id, false), "Evento desarquivado.")}><ArchiveRestore size={16} /> Desarquivar</button>
-          {me.master && <button className="btn btn-ghost btn-danger" onClick={() => setConfirmar("apagar")}><Trash2 size={16} /> Apagar de vez</button>}
+          {ev.limpo_em
+            ? <button className="btn btn-ghost btn-danger" onClick={() => setConfirmar("evento")}><Trash2 size={16} /> Remover</button>
+            : me.master && <button className="btn btn-ghost btn-danger" onClick={() => setConfirmar("limpar")}><Eraser size={16} /> Limpar dados</button>}
         </div>
       ) : <div className="ev-foot">
-        {!passou && ev.ativo ? (
+        {!passou ? (
           <button className="btn" onClick={() => run(() => api.editarEvento(ev.id, { ativo: !ev.ativo }), ev.ativo ? "Evento desativado." : "Evento reativado.")}>
             <Power size={16} /> {ev.ativo ? "Desativar" : "Reativar"}
           </button>
-        ) : <button className="btn" onClick={() => setConfirmar("arquivar")}><Archive size={16} /> Arquivar</button>}
+        ) : null}
+        <button className="btn" onClick={() => setConfirmar("arquivar")}><Archive size={16} /> Arquivar dados</button>
         <button className="btn btn-ghost btn-danger" onClick={() => setConfirmar("evento")}><Trash2 size={16} /> Remover</button>
       </div>}
 
       {confirmar === "arquivar" && <Confirm title={`Arquivar "${ev.nome}"?`} text="O evento e as cortesias dele somem da lista, dos filtros, do relatório, da impressão e do Excel. Os dados continuam guardados e dá para desarquivar."
         action="Arquivar evento" onClose={() => setConfirmar(null)} onConfirm={() => run(() => api.arquivarEvento(ev.id, true), "Evento arquivado.")} />}
-      {confirmar === "apagar" && <Confirm title={`Apagar "${ev.nome}" de vez?`} text="Apaga o evento, os setores, todas as cortesias, o histórico delas na auditoria e os dados das pessoas que não têm cortesia em outro evento. Não dá para desfazer."
-        action="Apagar de vez" onClose={() => setConfirmar(null)} onConfirm={() => run(() => api.apagarEvento(ev.id), "Evento e dados apagados.")} />}
+      {confirmar === "limpar" && <Confirm title={`Limpar os dados de "${ev.nome}"?`} text="Apaga todas as cortesias deste evento, o histórico delas na auditoria e os dados das pessoas (nome, CPF, telefone) que não têm cortesia em outro evento. O evento continua arquivado, vazio. Não dá para desfazer."
+        action="Limpar dados" onClose={() => setConfirmar(null)} onConfirm={async () => {
+          try { const n = await api.limparEvento(ev.id); toast(`Dados limpos: ${n} cortesia(s) apagada(s).`); onChange(); }
+          catch (e) { toast(mensagemErro(e), "error"); }
+        }} />}
 
       {confirmar === "evento" && <Confirm title={`Remover o evento "${ev.nome}"?`} text="Só é possível remover eventos sem cortesias cadastradas. Para encerrar um evento com cadastros, use Desativar."
         action="Remover evento" onClose={() => setConfirmar(null)} onConfirm={() => run(() => api.removerEvento(ev.id), "Evento removido.")} />}

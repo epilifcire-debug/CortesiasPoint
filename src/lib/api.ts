@@ -147,7 +147,7 @@ export const api: Api = {
     ok(await supabase.from("eventos").update({ arquivado: arquivar, arquivado_em: arquivar ? new Date().toISOString() : null }).eq("id", id));
     arquivados = null;
   },
-  async apagarEvento(id) { ok(await supabase.rpc("apagar_evento", { p_evento_id: id })); arquivados = null; },
+  async limparEvento(id) { return (ok(await supabase.rpc("limpar_evento", { p_evento_id: id })) as number) ?? 0; },
   async adicionarSetor(evento_id, nome) { ok(await supabase.from("setores").insert({ evento_id, nome: nome.trim() })); },
   async removerSetor(id) { ok(await supabase.from("setores").delete().eq("id", id)); },
 
