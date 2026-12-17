@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { CalendarDays, Plus, Power, Tag, Trash2, X } from "lucide-react";
+import { CalendarDays, Plus, Power, Tag, Trash2, X , Archive, ArchiveRestore } from "lucide-react";
 import { api } from "@api";
 import type { Evento } from "../lib/types";
 import { dataBR, hojeISO, mensagemErro } from "../lib/format";
 import { useEventos } from "../lib/useEventos";
+import { useMe } from "../lib/session";
 import { Btn, Confirm, Empty, ErrorBox, Field, Panel, useToast } from "../components/ui";
 
 function NovoEvento({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
@@ -51,8 +52,9 @@ function CardEvento({ ev, onChange }: { ev: Evento; onChange: () => void }) {
   const toast = useToast();
   const [novo, setNovo] = useState("");
   const [add, setAdd] = useState(false);
-  const [confirmar, setConfirmar] = useState<null | "evento" | { id: string; nome: string }>(null);
+  const [confirmar, setConfirmar] = useState<null | "evento" | "arquivar" | "apagar" | { id: string; nome: string }>(null);
   const passou = ev.data_evento < hojeISO();
+  const { me } = useMe();
 
   const run = async (fn: () => Promise<void>, ok: string) => {
     try { await fn(); toast(ok); onChange(); } catch (e) { toast(mensagemErro(e), "error"); }
@@ -62,7 +64,7 @@ function CardEvento({ ev, onChange }: { ev: Evento; onChange: () => void }) {
     <article className="card event-card">
       <div className="ev-head">
         <div><h3>{ev.nome}</h3><div className="ev-date"><CalendarDays size={13} style={{ verticalAlign: -2 }} /> {dataBR(ev.data_evento)}</div></div>
-        <span className={`badge ${ev.aberto ? "badge-ok" : "badge-off"}`}>{ev.aberto ? "Ativo" : passou ? "Encerrado" : "Inativo"}</span>
+        <span className={`badge ${ev.aberto ? "badge-ok" : "badge-off"}`}>{ev.arquivado ? "Arquivado" : ev.aberto ? "Ativo" : passou ? "Encerrado" : "Inativo"}</span>
       </div>
       <div>
         <div className="field-hint" style={{ marginBottom: 8 }}>Setores</div>
@@ -70,26 +72,36 @@ function CardEvento({ ev, onChange }: { ev: Evento; onChange: () => void }) {
           {ev.setores.length === 0 && <span className="field-hint">Nenhum setor ainda.</span>}
           {ev.setores.map((s) => (
             <span key={s.id} className="chip"><Tag size={12} /> {s.nome}
-              <button aria-label={`Remover setor ${s.nome}`} onClick={() => setConfirmar({ id: s.id, nome: s.nome })}><X size={14} /></button></span>
+              {!ev.arquivado && <button aria-label={`Remover setor ${s.nome}`} onClick={() => setConfirmar({ id: s.id, nome: s.nome })}><X size={14} /></button>}</span>
           ))}
         </div>
       </div>
-      <form className="inline-add" onSubmit={async (e) => {
+      {!ev.arquivado && <form className="inline-add" onSubmit={async (e) => {
         e.preventDefault(); if (!novo.trim()) return;
         setAdd(true); await run(() => api.adicionarSetor(ev.id, novo), `Setor "${novo.trim()}" adicionado.`); setNovo(""); setAdd(false);
       }}>
         <label className="sr-only" htmlFor={`ns-${ev.id}`}>Novo setor</label>
         <input id={`ns-${ev.id}`} className="input" placeholder="Novo setor…" value={novo} onChange={(e) => setNovo(e.target.value)} />
         <Btn className="btn" type="submit" loading={add} aria-label="Adicionar setor"><Plus size={18} /></Btn>
-      </form>
-      <div className="ev-foot">
-        {!passou ? (
+      </form>}
+      {ev.arquivado ? (
+        <div className="ev-foot">
+          <button className="btn" onClick={() => run(() => api.arquivarEvento(ev.id, false), "Evento desarquivado.")}><ArchiveRestore size={16} /> Desarquivar</button>
+          {me.master && <button className="btn btn-ghost btn-danger" onClick={() => setConfirmar("apagar")}><Trash2 size={16} /> Apagar de vez</button>}
+        </div>
+      ) : <div className="ev-foot">
+        {!passou && ev.ativo ? (
           <button className="btn" onClick={() => run(() => api.editarEvento(ev.id, { ativo: !ev.ativo }), ev.ativo ? "Evento desativado." : "Evento reativado.")}>
             <Power size={16} /> {ev.ativo ? "Desativar" : "Reativar"}
           </button>
-        ) : <span className="field-hint">Disponível para consulta e relatórios.</span>}
+        ) : <button className="btn" onClick={() => setConfirmar("arquivar")}><Archive size={16} /> Arquivar</button>}
         <button className="btn btn-ghost btn-danger" onClick={() => setConfirmar("evento")}><Trash2 size={16} /> Remover</button>
-      </div>
+      </div>}
+
+      {confirmar === "arquivar" && <Confirm title={`Arquivar "${ev.nome}"?`} text="O evento e as cortesias dele somem da lista, dos filtros, do relatório, da impressão e do Excel. Os dados continuam guardados e dá para desarquivar."
+        action="Arquivar evento" onClose={() => setConfirmar(null)} onConfirm={() => run(() => api.arquivarEvento(ev.id, true), "Evento arquivado.")} />}
+      {confirmar === "apagar" && <Confirm title={`Apagar "${ev.nome}" de vez?`} text="Apaga o evento, os setores, todas as cortesias, o histórico delas na auditoria e os dados das pessoas que não têm cortesia em outro evento. Não dá para desfazer."
+        action="Apagar de vez" onClose={() => setConfirmar(null)} onConfirm={() => run(() => api.apagarEvento(ev.id), "Evento e dados apagados.")} />}
 
       {confirmar === "evento" && <Confirm title={`Remover o evento "${ev.nome}"?`} text="Só é possível remover eventos sem cortesias cadastradas. Para encerrar um evento com cadastros, use Desativar."
         action="Remover evento" onClose={() => setConfirmar(null)} onConfirm={() => run(() => api.removerEvento(ev.id), "Evento removido.")} />}
@@ -100,7 +112,9 @@ function CardEvento({ ev, onChange }: { ev: Evento; onChange: () => void }) {
 }
 
 export default function Eventos() {
-  const { eventos, loading, erro, carregar } = useEventos();
+  const { eventos: todos, loading, erro, carregar } = useEventos(true);
+  const eventos = todos.filter((e) => !e.arquivado);
+  const arquivados = todos.filter((e) => e.arquivado);
   const [criar, setCriar] = useState(false);
   return (
     <>
@@ -112,6 +126,12 @@ export default function Eventos() {
         !loading && eventos.length === 0 ? <div className="card"><Empty title="Nenhum evento criado" text="Crie o evento e seus setores para liberar o cadastro de cortesias."
           action={<button className="btn btn-primary" onClick={() => setCriar(true)}><Plus size={18} /> Criar evento</button>} /></div> :
           <div className="events-grid">{eventos.map((ev) => <CardEvento key={ev.id} ev={ev} onChange={carregar} />)}</div>}
+      {arquivados.length > 0 && (
+        <details className="arquivados">
+          <summary>Arquivados ({arquivados.length})</summary>
+          <div className="events-grid">{arquivados.map((ev) => <CardEvento key={ev.id} ev={ev} onChange={carregar} />)}</div>
+        </details>
+      )}
       {criar && <NovoEvento onClose={() => setCriar(false)} onSaved={carregar} />}
     </>
   );

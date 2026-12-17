@@ -414,3 +414,8 @@ td.strong { font-weight: 500; }
 .update-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .update-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 @media (max-width: 860px) { .update-card { left: 16px; right: 16px; width: auto; bottom: calc(var(--bottom-nav) + 16px + env(safe-area-inset-bottom)); } }
+
+/* Eventos arquivados */
+.arquivados { margin-top: 28px; }
+.arquivados summary { cursor: pointer; font-weight: 600; color: var(--muted); min-height: 44px; display: flex; align-items: center; }
+.arquivados .event-card { opacity: .8; }

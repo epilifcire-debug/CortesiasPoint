@@ -22,6 +22,7 @@ export interface Evento {
   data_evento: string; // yyyy-mm-dd
   ativo: boolean;
   aberto: boolean;     // ativo e data não passou
+  arquivado?: boolean; // some das listas, filtros e relatório
   setores: Setor[];
 }
 
@@ -122,6 +123,8 @@ export interface Api {
   criarEvento(nome: string, data: string, setores: string[]): Promise<void>;
   editarEvento(id: string, patch: { nome?: string; data_evento?: string; ativo?: boolean }): Promise<void>;
   removerEvento(id: string): Promise<void>;
+  arquivarEvento(id: string, arquivar: boolean): Promise<void>;
+  apagarEvento(id: string): Promise<void>;
   adicionarSetor(evento_id: string, nome: string): Promise<void>;
   removerSetor(id: string): Promise<void>;
 

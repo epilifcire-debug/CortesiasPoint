@@ -67,7 +67,7 @@ function filtrar(f: Filtros, ordem: Ordem, asc: boolean) {
   const cpf = soDigitos(f.cpf ?? "");
   const has = (v: string | null, q?: string) => !q?.trim() || (v ?? "").toLowerCase().includes(q.trim().toLowerCase());
   return cortesias.filter(noEscopo).map(view).filter((c) =>
-    (!f.evento_id || c.evento_id === f.evento_id) && (!f.setor_id || c.setor_id === f.setor_id) &&
+    (f.evento_id ? c.evento_id === f.evento_id : !eventos.find((e) => e.id === c.evento_id)?.arquivado) && (!f.setor_id || c.setor_id === f.setor_id) &&
     has(c.nome, f.nome) && (!cpf || c.cpf.includes(cpf)) && has(c.autorizado_por, f.autorizado_por) &&
     has(c.solicitado_por, f.solicitado_por) && (!f.conferido || (f.conferido === "sim") === c.conferido) &&
     (f.situacao === "todas" || (f.situacao === "excluidas" ? !c.ativa : c.ativa)),
@@ -103,6 +103,12 @@ export const api: Api = {
     ss.filter(Boolean).forEach((n) => setores.push({ id: uid(), evento_id: id, nome: n.trim() }));
   },
   async editarEvento(id, patch) { await wait(); Object.assign(eventos.find((e) => e.id === id)!, patch); },
+  async arquivarEvento(id, arquivar) { await wait(); Object.assign(eventos.find((e) => e.id === id)!, { arquivado: arquivar }); },
+  async apagarEvento(id) {
+    await wait();
+    cortesias = cortesias.filter((c) => c.evento_id !== id);
+    eventos.splice(eventos.findIndex((e) => e.id === id), 1);
+  },
   async removerEvento(id) {
     await wait();
     if (cortesias.some((c) => c.evento_id === id)) throw new Error("Não é possível remover: existem cortesias ligadas a este item.");

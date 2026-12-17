@@ -57,6 +57,16 @@ function aplicarFiltros(q: any, f: Filtros) {
   return q;
 }
 
+// Cortesias de evento arquivado não aparecem em lista, relatório, impressão e Excel.
+let arquivados: Promise<string[]> | null = null;
+const idsArquivados = () => (arquivados ??= Promise.resolve(
+  supabase.from("eventos").select("id").eq("arquivado", true)
+    .then((r) => (r.error ? [] : (r.data as { id: string }[]).map((x) => x.id))), // sem a coluna (SQL não rodado): nada arquivado
+));
+// deno-lint-ignore no-explicit-any
+const semArquivados = (q: any, f: Filtros, ids: string[]) =>
+  f.evento_id || !ids.length ? q : q.not("evento_id", "in", `(${ids.join(",")})`);
+
 function erroCpf(e: unknown): never {
   const err = e as { code?: string; message?: string; details?: string };
   if (err?.code === "23505") {
@@ -119,7 +129,8 @@ export const api: Api = {
   },
 
   async eventos() {
-    const evs = ok(await supabase.from("eventos_status").select("id,nome,data_evento,ativo,aberto").order("data_evento", { ascending: false })) as Omit<Evento, "setores">[];
+    arquivados = null;
+    const evs = ok(await supabase.from("eventos_status").select("*").order("data_evento", { ascending: false })) as Omit<Evento, "setores">[];
     const sets = ok(await supabase.from("setores").select("id,evento_id,nome").order("nome")) as Evento["setores"];
     return evs.map((e) => ({ ...e, setores: sets.filter((s) => s.evento_id === e.id) }));
   },
@@ -132,12 +143,17 @@ export const api: Api = {
 
   async editarEvento(id, patch) { ok(await supabase.from("eventos").update(patch).eq("id", id)); },
   async removerEvento(id) { ok(await supabase.from("eventos").delete().eq("id", id)); },
+  async arquivarEvento(id, arquivar) {
+    ok(await supabase.from("eventos").update({ arquivado: arquivar, arquivado_em: arquivar ? new Date().toISOString() : null }).eq("id", id));
+    arquivados = null;
+  },
+  async apagarEvento(id) { ok(await supabase.rpc("apagar_evento", { p_evento_id: id })); arquivados = null; },
   async adicionarSetor(evento_id, nome) { ok(await supabase.from("setores").insert({ evento_id, nome: nome.trim() })); },
   async removerSetor(id) { ok(await supabase.from("setores").delete().eq("id", id)); },
 
   async cortesias(f, ordem, asc, pagina, porPagina) {
     let q = supabase.from("cortesias_lista").select("*", { count: "exact" });
-    q = aplicarFiltros(q, f).order(colunaOrdem[ordem], { ascending: asc }).order("nome", { ascending: true });
+    q = semArquivados(aplicarFiltros(q, f), f, await idsArquivados()).order(colunaOrdem[ordem], { ascending: asc }).order("nome", { ascending: true });
     const from = (pagina - 1) * porPagina;
     const r = await q.range(from, from + porPagina - 1);
     if (r.error) throw r.error;
@@ -148,7 +164,7 @@ export const api: Api = {
     const out: Cortesia[] = [];
     for (let from = 0; ; from += 1000) {
       let q = supabase.from("cortesias_lista").select("*");
-      q = aplicarFiltros(q, f).order(colunaOrdem[ordem], { ascending: asc }).order("id");
+      q = semArquivados(aplicarFiltros(q, f), f, await idsArquivados()).order(colunaOrdem[ordem], { ascending: asc }).order("id");
       const rows = ok(await q.range(from, from + 999)) as Cortesia[];
       out.push(...rows);
       if (rows.length < 1000) break;
