@@ -18,6 +18,17 @@ function FormUsuario({ u, onClose, onSaved }: { u: UsuarioRow | null; onClose: (
   const [loading, setLoading] = useState(false);
   const set = <K extends keyof UsuarioInput>(k: K, val: UsuarioInput[K]) => { setV((o) => ({ ...o, [k]: val })); setErros({}); };
   const setores = eventos.find((e) => e.id === v.evento_id)?.setores ?? [];
+  // evento com um setor só (ex.: Nona na Praia): já deixa o setor marcado
+  const escolherEvento = (id: string | null) => {
+    const ss = eventos.find((e) => e.id === id)?.setores ?? [];
+    set("evento_id", id); set("setor_id", ss.length === 1 ? ss[0].id : null);
+  };
+  // usuário novo e só um evento aberto: já vem selecionado
+  useEffect(() => {
+    const abertos = eventos.filter((e) => e.aberto);
+    if (!u && !v.evento_id && abertos.length === 1) escolherEvento(abertos[0].id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventos]);
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
@@ -54,7 +65,7 @@ function FormUsuario({ u, onClose, onSaved }: { u: UsuarioRow | null; onClose: (
         {v.papel === "usuario" && <>
           <div className="grid grid-2">
             <Field label="Evento" req htmlFor="u-e" error={erros.evento}>
-              <select id="u-e" className="select" value={v.evento_id ?? ""} onChange={(e) => { set("evento_id", e.target.value || null); set("setor_id", null); }}>
+              <select id="u-e" className="select" value={v.evento_id ?? ""} onChange={(e) => escolherEvento(e.target.value || null)}>
                 <option value="">Selecione…</option>{eventos.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select></Field>
             <Field label="Setor" htmlFor="u-se" hint="Vazio = todos os setores do evento.">
               <select id="u-se" className="select" value={v.setor_id ?? ""} disabled={!v.evento_id} onChange={(e) => set("setor_id", e.target.value || null)}>
