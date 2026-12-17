@@ -104,6 +104,18 @@ export const api: Api = {
   },
   async editarEvento(id, patch) { await wait(); Object.assign(eventos.find((e) => e.id === id)!, patch); },
   async arquivarEvento(id, arquivar) { await wait(); Object.assign(eventos.find((e) => e.id === id)!, { arquivado: arquivar }); },
+  async comparativo() {
+    await wait();
+    return eventos.map((e) => {
+      const cs = cortesias.filter((c) => c.evento_id === e.id && c.ativa);
+      const setoresEv = setores.filter((s) => s.evento_id === e.id).map((s) => {
+        const d = cs.filter((c) => c.setor_id === s.id);
+        return { setor: s.nome, total: d.length, conferidos: d.filter((c) => c.conferido).length };
+      }).filter((s) => s.total);
+      return { id: e.id, nome: e.nome, data_evento: e.data_evento, arquivado: !!(e as { arquivado?: boolean }).arquivado,
+        limpo_em: (e as { limpo_em?: string }).limpo_em ?? null, total: cs.length, conferidos: cs.filter((c) => c.conferido).length, setores: setoresEv };
+    }).sort((a, b) => b.data_evento.localeCompare(a.data_evento));
+  },
   async limparEvento(id) {
     await wait(); const n = cortesias.filter((c) => c.evento_id === id).length;
     cortesias = cortesias.filter((c) => c.evento_id !== id);

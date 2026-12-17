@@ -420,3 +420,10 @@ td.strong { font-weight: 500; }
 .arquivados summary { cursor: pointer; font-weight: 600; color: var(--muted); min-height: 44px; display: flex; align-items: center; }
 .arquivados .event-card { opacity: .8; }
 .event-card .ev-foot { flex-wrap: wrap; gap: 8px; }
+
+/* Comparar eventos */
+.cmp-chip { cursor: pointer; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; min-height: 36px; }
+.cmp-chip.on { background: var(--roxo); border-color: var(--roxo); color: #fff; }
+.cmp-chip:focus-within { outline: 2px solid var(--roxo-2); outline-offset: 2px; }
+.cmp-bar { display: inline-block; vertical-align: middle; width: 70px; height: 6px; border-radius: 99px; background: var(--roxo-soft); margin-right: 8px; overflow: hidden; }
+.cmp-bar > span { display: block; height: 100%; background: var(--roxo); }

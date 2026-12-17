@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, CheckCircle2, Clock, Users } from "lucide-react";
+import { BarChart3, CheckCircle2, Clock, GitCompare, Users } from "lucide-react";
 import { api } from "@api";
-import type { Cortesia } from "../lib/types";
-import { mensagemErro } from "../lib/format";
+import type { Comparativo, Cortesia } from "../lib/types";
+import { dataBR, mensagemErro } from "../lib/format";
 import { useEventos } from "../lib/useEventos";
 import { Empty, ErrorBox, Field } from "../components/ui";
 
@@ -81,6 +81,77 @@ export default function Relatorio() {
           )}
         </section>
       </>}
+      <CompararEventos />
     </>
+  );
+}
+
+/** Comparar eventos (inclui arquivados; eventos com dados limpos usam o resumo guardado). */
+function CompararEventos() {
+  const [dados, setDados] = useState<Comparativo[] | null>(null);
+  const [erro, setErro] = useState("");
+  const [sel, setSel] = useState<string[]>([]);
+  const carregar = useCallback(async () => {
+    setErro("");
+    try {
+      const d = await api.comparativo();
+      setDados(d);
+      setSel((s) => (s.length ? s : d.filter((e) => e.total > 0).slice(0, 4).map((e) => e.id)));
+    } catch (e) { setErro(mensagemErro(e)); }
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  const escolhidos = (dados ?? []).filter((e) => sel.includes(e.id));
+  const maior = Math.max(1, ...escolhidos.map((e) => e.total));
+  const alternar = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+  return (
+    <section className="card card-pad" aria-labelledby="cmp-t">
+      <h2 id="cmp-t" style={{ marginBottom: 4, display: "flex", gap: 8, alignItems: "center" }}><GitCompare size={18} /> Comparar eventos</h2>
+      <p className="field-hint" style={{ marginBottom: 12 }}>Escolha os eventos, inclusive os arquivados. Eventos com dados limpos mostram só os números guardados.</p>
+      {erro ? <ErrorBox msg={erro} onRetry={carregar} /> : !dados ? <div className="skeleton" style={{ height: 120 }} /> : <>
+        <div className="chips" role="group" aria-label="Eventos para comparar" style={{ marginBottom: 16 }}>
+          {dados.map((e) => (
+            <label key={e.id} className={`chip cmp-chip ${sel.includes(e.id) ? "on" : ""}`}>
+              <input type="checkbox" className="sr-only" checked={sel.includes(e.id)} onChange={() => alternar(e.id)} />
+              {e.nome} · {dataBR(e.data_evento)}{e.arquivado ? " · arquivado" : ""}
+            </label>
+          ))}
+        </div>
+        {escolhidos.length === 0 ? <Empty title="Nenhum evento escolhido" text="Toque nos eventos acima para comparar." /> : <>
+          <div className="table-wrap"><table className="data stack">
+            <thead><tr><th>Evento</th><th>Data</th><th className="num">Total</th><th className="num">Conferidos</th><th>Comparecimento</th><th className="num">Faltaram</th></tr></thead>
+            <tbody>{escolhidos.map((e) => {
+              const pct = e.total ? Math.round((e.conferidos / e.total) * 100) : 0;
+              return (
+                <tr key={e.id}>
+                  <td className="primary strong">{e.nome} {e.limpo_em ? <span className="badge badge-off">dados limpos</span> : e.arquivado ? <span className="badge badge-off">arquivado</span> : null}</td>
+                  <td data-label="Data">{dataBR(e.data_evento)}</td>
+                  <td data-label="Total" className="num">
+                    <span className="cmp-bar" aria-hidden><span style={{ width: `${(e.total / maior) * 100}%` }} /></span>{e.total}
+                  </td>
+                  <td data-label="Conferidos" className="num" style={{ color: "var(--verde)", fontWeight: 600 }}>{e.conferidos}</td>
+                  <td data-label="Comparecimento"><div className="progress" style={{ marginTop: 0, minWidth: 90 }} aria-hidden><span style={{ width: `${pct}%` }} /></div><span className="field-hint">{pct}%</span></td>
+                  <td data-label="Faltaram" className="num">{e.total - e.conferidos}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+          {escolhidos.some((e) => (e.setores ?? []).length > 1) && <>
+            <h3 style={{ margin: "20px 0 4px" }}>Por área</h3>
+            <div className="table-wrap"><table className="data stack">
+              <thead><tr><th>Evento</th><th>Área</th><th className="num">Total</th><th className="num">Conferidos</th><th className="num">%</th></tr></thead>
+              <tbody>{escolhidos.filter((e) => (e.setores ?? []).length > 1).flatMap((e) => e.setores.map((s) => (
+                <tr key={e.id + s.setor}>
+                  <td className="primary">{e.nome}</td><td data-label="Área" className="strong">{s.setor}</td>
+                  <td data-label="Total" className="num">{s.total}</td>
+                  <td data-label="Conferidos" className="num">{s.conferidos}</td>
+                  <td data-label="%" className="num">{s.total ? Math.round((s.conferidos / s.total) * 100) : 0}%</td>
+                </tr>)))}</tbody>
+            </table></div>
+          </>}
+        </>}
+      </>}
+    </section>
   );
 }

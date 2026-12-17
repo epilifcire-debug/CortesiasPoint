@@ -112,6 +112,17 @@ export interface AuditoriaRow {
   restauravel: boolean;
 }
 
+export interface Comparativo {
+  id: string;
+  nome: string;
+  data_evento: string;
+  arquivado: boolean;
+  limpo_em: string | null;
+  total: number;
+  conferidos: number;
+  setores: { setor: string; total: number; conferidos: number }[];
+}
+
 export interface Api {
   modoDemo: boolean;
   entrar(login: string, senha: string, lembrar: boolean): Promise<void>;
@@ -126,6 +137,7 @@ export interface Api {
   removerEvento(id: string): Promise<void>;
   arquivarEvento(id: string, arquivar: boolean): Promise<void>;
   limparEvento(id: string): Promise<number>;
+  comparativo(): Promise<Comparativo[]>;
   adicionarSetor(evento_id: string, nome: string): Promise<void>;
   removerSetor(id: string): Promise<void>;
 

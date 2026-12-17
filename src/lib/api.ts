@@ -1,6 +1,6 @@
 import { createClient, type SupportedStorage } from "@supabase/supabase-js";
 import { soDigitos } from "./format";
-import type { Api, AuditoriaRow, Cortesia, Evento, Filtros, Me, Ordem, UsuarioRow } from "./types";
+import type { Api, Comparativo, AuditoriaRow, Cortesia, Evento, Filtros, Me, Ordem, UsuarioRow } from "./types";
 
 // Valores públicos (URL + chave publishable) — ficam no código como padrão
 // para o build nunca sair quebrado se o .env faltar. Nada secreto aqui.
@@ -146,6 +146,9 @@ export const api: Api = {
   async arquivarEvento(id, arquivar) {
     ok(await supabase.from("eventos").update({ arquivado: arquivar, arquivado_em: arquivar ? new Date().toISOString() : null }).eq("id", id));
     arquivados = null;
+  },
+  async comparativo() {
+    return ok(await supabase.from("comparativo_eventos").select("*").order("data_evento", { ascending: false })) as Comparativo[];
   },
   async limparEvento(id) { return (ok(await supabase.rpc("limpar_evento", { p_evento_id: id })) as number) ?? 0; },
   async adicionarSetor(evento_id, nome) { ok(await supabase.from("setores").insert({ evento_id, nome: nome.trim() })); },
